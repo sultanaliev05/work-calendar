@@ -6,7 +6,7 @@ const dateKey=dt=>key(dt.getFullYear(),dt.getMonth(),dt.getDate());
 const presets = {'2/2':'РРВВ', '3/3':'РРРВВВ', '5/2':'РРРРРВВ'};
 const types = {none:'Без типа',work:'Смена',extra:'Подработка',off:'Выходной',leave:'Отпуск',sick:'Больничный',absence:'Отгул'};
 const kinds = {advance:'Аванс',salary:'Зарплата',other:'Другая выплата'};
-const empty = () => ({version:1, settings:null, days:{}, payments:[], transfers:{}});
+const empty = () => ({version:1, settings:null, days:{}, payments:[], transfers:{},appearance:CalendarThemes.initial()});
 const isShift = type => type === 'work' || type === 'extra';
 const isPeriodType = type => type === 'leave' || type === 'sick';
 const cycle = (mode, pattern) => mode === 'custom' ? pattern : presets[mode] ?? '';
@@ -21,6 +21,7 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const shortText = (value, max) => typeof value === 'string' && value.length <= max;
 function validate(data) {
   if (!object(data) || data.version !== 1 || !object(data.days) || !Array.isArray(data.payments)) return false;
+  if (Object.hasOwn(data,'appearance') && !CalendarThemes.validAppearance(data.appearance)) return false;
   if (Object.hasOwn(data,'transfers') && !object(data.transfers)) return false;
   const sources = new Set();
   for (const [date, transfer] of Object.entries(data.transfers ?? {})) {

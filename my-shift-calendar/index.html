@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151314">
+<meta id="themeColor" name="theme-color" content="#151314">
 <meta name="description" content="Настраиваемый календарь смен, заработка и выплат">
 <title>Мой график</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=5">
-<script src="./model.js?v=5" defer></script>
-<script src="./dialogs.js?v=5" defer></script>
-<script src="./app.js?v=5" defer></script>
+<link rel="stylesheet" href="./style.css?v=7">
+<script src="./themes.js?v=7" defer></script>
+<script src="./model.js?v=7" defer></script>
+<script src="./dialogs.js?v=7" defer></script>
+<script src="./app.js?v=7" defer></script>
 </head>
 <body data-screen="calendar">
 <main class="wrap">
@@ -32,8 +33,25 @@
 </section>
 <section class="panel summary" id="summaryScreen" data-screen="summary" hidden><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>
 <section class="panel payments" id="paymentsScreen" data-screen="payments" hidden><div class="head"><h2>Выплаты</h2><button class="primary" id="addPayment">Добавить</button></div><div id="payments"></div></section>
-<section class="panel more" id="moreScreen" data-screen="more" hidden><h2>Настройки и данные</h2>
+<section class="panel more" id="moreScreen" data-screen="more" hidden><h2>Настройки</h2>
 <button id="settings">График, ставка и валюта</button><button id="install" hidden>Установить приложение</button>
+<section class="theme-settings" aria-labelledby="themeTitle">
+<h3 id="themeTitle">Оформление</h3>
+<p>Можно закрепить одну тему или менять дневную с 07:00 до 18:59 и ночную с 19:00.</p>
+<form id="themeForm">
+<label>Режим оформления<select name="mode"><option value="fixed">Одна тема всегда</option><option value="automatic">Менять день и ночь автоматически</option></select></label>
+<div id="fixedThemeField"><label>Тема<select name="fixedTheme"></select></label></div>
+<div id="automaticThemeFields" hidden>
+<div class="fields"><label>Днём<select name="dayTheme"></select></label><label>Ночью<select name="nightTheme"></select></label></div>
+</div>
+<div class="theme-preview" id="themePreview" aria-label="Пример цветов текущей темы"></div>
+<details id="themeEditor"><summary>Настроить цвета темы</summary>
+<label>Какую тему изменить<select name="editTheme"></select></label>
+<div class="theme-colors" id="themeColors"></div>
+<div class="actions"><button type="button" id="resetTheme">Вернуть цвета темы</button></div>
+</details>
+<button class="primary" id="saveTheme">Сохранить оформление</button>
+</form></section>
 <button id="export">Экспорт резервной копии</button><button id="import">Импорт резервной копии</button><input id="file" type="file" accept=".json,application/json" hidden></section>
 <p id="status" role="status">Данные хранятся в этом браузере.</p>
 </main>

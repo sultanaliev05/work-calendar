@@ -3,6 +3,7 @@
 'use strict';
 const M = CalendarModel;
 const dialogs = CalendarDialogs;
+const T = CalendarThemes;
 const $ = id => document.getElementById(id);
 const fields = id => $(id).elements;
 const key = 'my-shift-calendar:v1:' + new URL('./',location.href).pathname;
@@ -32,7 +33,10 @@ try {
   storageIssue = true;
   status('Не удалось прочитать локальные данные. Можно восстановить их из копии.',true);
 }
+data.appearance ??= T.initial();
+T.apply(data.appearance);
 function commit(next) {
+  next.appearance ??= T.initial();
   if (!M.validate(next)) { alert('Проверьте введённые данные.'); return false; }
   try {
     localStorage.setItem(key,JSON.stringify(next));
@@ -42,6 +46,8 @@ function commit(next) {
     return false;
   }
   data = next;
+  T.apply(data.appearance);
+  currentTheme=T.activeId(data.appearance);
   storageIssue = false;
   status('Изменения сохранены в этом браузере.');
   render();
@@ -197,13 +203,120 @@ function openScreen(name, scroll = true) {
   }
   $('period').hidden = name === 'more';
   document.body.dataset.screen = name;
+  if (name === 'more') populateThemeForm(data.appearance);
+  else T.apply(data.appearance);
   if (scroll) window.scrollTo(0,0);
 }
+const colorLabels={
+  paper:'Фон приложения',card:'Карточки',field:'Поля и элементы',
+  ink:'Основной текст',muted:'Вторичный текст',line:'Границы',
+  accent:'Акцентный цвет',work:'Рабочий день',extra:'Подработка',
+  off:'Выходной',leave:'Отпуск',sick:'Больничный',
+  absence:'Отгул',transfer:'Отработка',moved:'Перенесённая смена'
+};
+function fillThemeSelect(select,ids) {
+  select.replaceChildren(...ids.map(id=>new Option(T.palettes[id].name,id)));
+}
+function themeFormAppearance() {
+  const f=fields('themeForm');
+  return {...data.appearance,mode:f.mode.value,fixedTheme:f.fixedTheme.value,
+    dayTheme:f.dayTheme.value,nightTheme:f.nightTheme.value};
+}
+function themeEditorColors() {
+  return Object.fromEntries([...$('themeColors').querySelectorAll('input[type="color"]')]
+    .map(input=>[input.name,input.value]));
+}
+function populateThemeEditor(id) {
+  const colors=T.resolved(data.appearance,id);
+  for(const input of $('themeColors').querySelectorAll('input[type="color"]')) input.value=colors[input.name];
+}
+function updateThemePreview() {
+  const f=fields('themeForm');
+  $('fixedThemeField').hidden=f.mode.value!=='fixed';
+  $('automaticThemeFields').hidden=f.mode.value!=='automatic';
+  const appearance=themeFormAppearance();
+  const active=T.activeId(appearance);
+  const editingActive=f.editTheme.value===active;
+  const editorColors=themeEditorColors();
+  const colors=T.apply(appearance,active,editingActive?editorColors:null);
+  const previewColors=editingActive?colors:{...T.resolved(appearance,f.editTheme.value),...editorColors};
+  const previews=['accent','work','off','leave','sick','extra'].map(key=>{
+    const swatch=node('span',undefined,'theme-swatch');
+    swatch.title=colorLabels[key];
+    swatch.setAttribute('aria-label',colorLabels[key]);
+    swatch.style.backgroundColor=previewColors[key];
+    return swatch;
+  });
+  $('themePreview').replaceChildren(...previews);
+}
+function populateThemeForm(appearance) {
+  const f=fields('themeForm');
+  if(!f.fixedTheme.options.length) fillThemeSelect(f.fixedTheme,Object.keys(T.palettes));
+  if(!f.dayTheme.options.length) fillThemeSelect(f.dayTheme,Object.keys(T.palettes).filter(id=>T.palettes[id].group==='light'));
+  if(!f.nightTheme.options.length) fillThemeSelect(f.nightTheme,Object.keys(T.palettes).filter(id=>T.palettes[id].group==='dark'));
+  if(!f.editTheme.options.length) fillThemeSelect(f.editTheme,Object.keys(T.palettes));
+  f.mode.value=appearance.mode;
+  f.fixedTheme.value=appearance.fixedTheme;
+  f.dayTheme.value=appearance.dayTheme;
+  f.nightTheme.value=appearance.nightTheme;
+  f.editTheme.value=appearance.mode==='fixed'?appearance.fixedTheme:T.activeId(appearance);
+  populateThemeEditor(f.editTheme.value);
+  updateThemePreview();
+}
+for(const key of T.keys) {
+  const label=node('label',undefined,'theme-color-field');
+  label.append(document.createTextNode(colorLabels[key]));
+  const input=document.createElement('input');
+  input.type='color';
+  input.name=key;
+  input.setAttribute('aria-label',colorLabels[key]);
+  input.oninput=updateThemePreview;
+  label.append(input);
+  $('themeColors').append(label);
+}
+for(const select of document.querySelectorAll('#themeForm select')) select.addEventListener('change',()=>{
+  if(select.name==='editTheme') populateThemeEditor(select.value);
+  updateThemePreview();
+});
+$('resetTheme').onclick=()=>{
+  const colors=T.palettes[fields('themeForm').editTheme.value].colors;
+  for(const input of $('themeColors').querySelectorAll('input[type="color"]')) input.value=colors[input.name];
+  updateThemePreview();
+};
+$('themeForm').onsubmit=event=>{
+  event.preventDefault();
+  const appearance=themeFormAppearance();
+  const editId=fields('themeForm').editTheme.value;
+  const colors=themeEditorColors();
+  const base=T.palettes[editId].colors;
+  const isDefault=T.keys.every(key=>colors[key].toLowerCase()===base[key].toLowerCase());
+  appearance.overrides={...appearance.overrides};
+  if(isDefault) delete appearance.overrides[editId];
+  else appearance.overrides[editId]=colors;
+  if(commit({...data,appearance})) {
+    populateThemeForm(data.appearance);
+    openScreen('more',false);
+  }
+};
+let currentTheme=T.activeId(data.appearance);
+setInterval(()=>{
+  const next=T.activeId(data.appearance);
+  if(next!==currentTheme) {
+    currentTheme=next;
+    T.apply(data.appearance);
+    if(!document.getElementById('moreScreen').hidden) updateThemePreview();
+  }
+},60_000);
 $('home').onclick = () => openScreen('calendar');
 for (const button of document.querySelectorAll('[data-open]')) button.onclick = () => openScreen(button.dataset.open);
 window.addEventListener('pageshow',()=>openScreen(screen,false));
 document.addEventListener('visibilitychange',()=>{
-  if (!document.hidden) openScreen(screen,false);
+  if (!document.hidden) {
+    currentTheme=T.activeId(data.appearance);
+    T.apply(data.appearance);
+    if(screen==='more') updateThemePreview();
+    openScreen(screen,false);
+  }
 });
 $('toggleLegend').onclick=()=>{
   const legend = $('legend');
@@ -632,7 +745,14 @@ window.addEventListener('storage',event=>{
   if(event.key!==key)return;
   try {
     const updated=event.newValue===null?M.empty():JSON.parse(event.newValue);
-    if(M.validate(updated)){data=updated;render();}
+    if(M.validate(updated)){
+      data=updated;
+      data.appearance ??= T.initial();
+      T.apply(data.appearance);
+      currentTheme=T.activeId(data.appearance);
+      render();
+      populateThemeForm(data.appearance);
+    }
   } catch {
     status('Не удалось прочитать изменения из другой вкладки.',true);
   }
@@ -654,6 +774,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     if(!storageIssue) status('Офлайн-режим пока недоступен. Обновите страницу при подключении к интернету.',true);
   });
 }
+populateThemeForm(data.appearance);
 render();
 $('startup').hidden=true;
 })();
