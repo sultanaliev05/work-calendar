@@ -361,9 +361,21 @@ function updateRangeHint() {
   const start=f.rangeStart.value, end=f.rangeEnd.value;
   const valid=M.validDate(start) && M.validDate(end) && start<=selected && selected<=end;
   const count=valid?M.day(end)-M.day(start)+1:0;
-  $('rangeHint').textContent=count?
-    'Дней в периоде: '+count+'. Оплата указана за один день.':
-    'Период должен включать открытый день.';
+  if (!count) {
+    $('rangeHint').textContent='Период должен включать открытый день.';
+    return count;
+  }
+  const inside=date=>start<=date && date<=end;
+  const affected=Object.entries(data.transfers??{}).filter(([destination,transfer])=>
+    inside(destination) || inside(transfer.from));
+  const restored=affected.map(([,transfer])=>transfer.from).filter(date=>
+    !inside(date) && M.scheduled(data.settings,date)==='work');
+  const summary=affected.length?
+    ' · Будут отменены отработки: '+affected.map(([destination,transfer])=>
+      dateLabel(destination)+' за '+dateLabel(transfer.from)).join('; ')+
+      (restored.length?' · Исходные даты '+restored.map(dateLabel).join(', ')+' вернутся как рабочие смены':''):
+    '';
+  $('rangeHint').textContent='Дней в периоде: '+count+'. Оплата указана за один день.'+summary;
   return count;
 }
 for (const input of [fields('dayForm').rangeStart,fields('dayForm').rangeEnd]) input.oninput=()=>{
@@ -382,7 +394,7 @@ function periodDays(f) {
   const start=M.day(f.rangeStart.value);
   return Array.from({length:count},(_,i)=>new Date((start+i)*86400000).toISOString().slice(0,10));
 }
-function storeDay(record, dates=[selected]) {
+function storeDay(record, dates=[selected], transfers=data.transfers??{}) {
   const days={...data.days};
   if (record) {
     for(const date of dates) {
@@ -390,7 +402,7 @@ function storeDay(record, dates=[selected]) {
       days[date]=date===selected?record:{...record,note:before?.note??'',income:before?.income??0,expense:before?.expense??0};
     }
   } else delete days[selected];
-  if (commit({...data,days})) dialogs.close($('dayDialog'));
+  if (commit({...data,days,transfers})) dialogs.close($('dayDialog'));
 }
 $('dayForm').onsubmit=e=>{
   e.preventDefault();
@@ -406,18 +418,18 @@ $('dayForm').onsubmit=e=>{
   if (!moved && M.isPeriodType(type)) {
     const dates=periodDays(f);
     if (!dates) return;
-    const movedDates=M.movedDates(data);
-    const conflict=dates.find(date=>movedDates.has(date));
-    if (conflict) {
-      alert('За '+dateLabel(conflict)+' уже назначена отработка. Измени период или сначала отмени перенос.');
-      return;
-    }
+    const start=dates[0],end=dates.at(-1);
+    const inside=date=>start<=date && date<=end;
+    const affectedTransfers=Object.entries(data.transfers??{}).filter(([destination,transfer])=>
+      inside(destination) || inside(transfer.from));
     const replaces=dates.some(date=>{
       const saved=data.days[date];
       return date!==selected && saved && (saved.done || saved.amount!==null || (saved.type!==null && saved.type!==type));
     });
     if (replaces && !confirm('В периоде есть дни с ручными правками графика или оплаты. Применить новые тип и оплату ко всему периоду, сохранив заметки, доходы и расходы?')) return;
-    storeDay(record,dates);
+    const transfers={...data.transfers};
+    for(const [destination] of affectedTransfers) delete transfers[destination];
+    storeDay(record,dates,transfers);
     return;
   }
   storeDay(type!==null || amount!==null || done || record.income || record.expense || record.note ? record : null);
