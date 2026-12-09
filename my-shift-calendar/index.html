@@ -9,10 +9,10 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=4">
-<script src="./model.js?v=4" defer></script>
-<script src="./dialogs.js?v=4" defer></script>
-<script src="./app.js?v=4" defer></script>
+<link rel="stylesheet" href="./style.css?v=5">
+<script src="./model.js?v=5" defer></script>
+<script src="./dialogs.js?v=5" defer></script>
+<script src="./app.js?v=5" defer></script>
 </head>
 <body data-screen="calendar">
 <main class="wrap">
@@ -24,6 +24,10 @@
 <div class="grid" id="grid"></div>
 <div class="calendar-meta"><p id="schedule"></p><button id="toggleLegend" aria-controls="legend" aria-expanded="false">Обозначения <span aria-hidden="true">⌄</span></button></div>
 <div class="legend" id="legend" hidden></div>
+<section class="month-glance" aria-label="Краткая сводка за месяц">
+<div class="next-shift" id="nextShift"></div>
+<div class="quick-stats" id="quickStats"></div>
+</section>
 <section id="welcome" class="welcome panel" hidden><div><h2>Настройте свой график</h2><p>Выберите цикл смен или ручной режим.</p></div><button class="primary" id="start">Начать настройку</button></section>
 </section>
 <section class="panel summary" id="summaryScreen" data-screen="summary" hidden><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>

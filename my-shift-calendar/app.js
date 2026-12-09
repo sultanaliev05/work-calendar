@@ -88,25 +88,20 @@ function render() {
     const {record,type} = M.info(data,date);
     const movedTo = moved.get(date);
     const transfer = data.transfers?.[date];
-    const marks = [];
-    if (transfer) marks.push(['О','отработка за '+dateLabel(transfer.from)]);
-    if (!movedTo && type === 'extra') marks.push(['П','подработка']);
-    if (transfer && !movedTo && type === 'work') marks.push(['+','и обычная смена']);
-    if (movedTo) marks.push(['↗','смена перенесена на '+dateLabel(movedTo)]);
-    if (transfer?.done || (!movedTo && record?.done)) marks.push(['✓','есть подтверждённое начисление']);
-    if (record?.note) marks.push(['•','есть заметка']);
-    if (paymentDates.has(date) || plans.some(p=>p.date===date)) marks.push(['◇','дата выплаты']);
     const color = transfer ? 'transfer' : movedTo ? 'moved' : type;
     const cell = node('button',undefined,'cell '+color+(date===today()?' today':''));
     cell.dataset.date = date;
     cell.append(node('span',d,'date-number'));
     if (date===today()) cell.setAttribute('aria-current','date');
-    cell.setAttribute('aria-label',[dateLabel(date),movedTo ? null : M.types[type],...marks.map(mark=>mark[1])].filter(Boolean).join(', '));
-    if (marks.length) {
-      const label = node('span',marks.slice(0,4).map(mark=>mark[0]).join(''),'marks');
-      label.setAttribute('aria-hidden','true');
-      cell.append(label);
-    }
+    const accessibleMarks = [
+      transfer && 'отработка за '+dateLabel(transfer.from),
+      !movedTo && type==='extra' && 'подработка',
+      movedTo && 'смена перенесена на '+dateLabel(movedTo),
+      transfer?.done || (!movedTo && record?.done) ? 'учтено в фактическом заработке' : null,
+      record?.note && 'есть заметка',
+      paymentDates.has(date) || plans.some(p=>p.date===date) ? 'дата выплаты' : null
+    ];
+    cell.setAttribute('aria-label',[dateLabel(date),movedTo ? null : M.types[type],...accessibleMarks].filter(Boolean).join(', '));
     cell.onclick = () => openDay(date);
     grid.append(cell);
   }
@@ -121,6 +116,7 @@ function render() {
   }
   $('summary').replaceChildren(dl);
   $('counts').textContent = 'Смены: '+totals.worked+' из '+totals.shifts+' подтверждено · Подработки: '+totals.extra+' · Отработки: '+totals.madeUp;
+  renderMonthGlance(totals,moved);
   const payments = $('payments');
   payments.replaceChildren();
   for (const plan of plans) payments.append(node('p',M.kinds[plan.kind]+' по плану · '+dateLabel(plan.date),'planned'));
@@ -133,6 +129,51 @@ function render() {
     button.onclick = () => openPayment(p);
     payments.append(button);
   }
+}
+function renderMonthGlance(totals,moved) {
+  const next = findNextShift(moved);
+  const nextTile = node('div',undefined,'next-shift-tile');
+  if (next) {
+    const until = next.offset===0?'сегодня':next.offset===1?'завтра':'через '+next.offset+' дн.';
+    const type = next.transfer?'Отработка':next.type==='extra'?'Подработка':'Рабочая смена';
+    nextTile.append(node('span','Ближайшая смена · '+until,'glance-label'),
+      node('strong',dateLabel(next.date),'glance-date'),
+      node('span',type+' · '+money(Math.round(next.pay*100)),'glance-detail'));
+  } else if (data.settings) {
+    nextTile.append(node('span','Ближайшая смена','glance-label'),
+      node('strong','Не запланирована','glance-date'),
+      node('span','Проверь настройки графика или отметь смену вручную.','glance-detail'));
+  } else {
+    nextTile.append(node('span','Календарь ещё не настроен','glance-label'),
+      node('strong','Добавь график','glance-date'),
+      node('span','Ставка и цикл помогут рассчитать смены и заработок.','glance-detail'));
+  }
+  $('nextShift').replaceChildren(nextTile);
+  $('nextShift').hidden=false;
+  const compact=[
+    ['Смены',String(totals.shifts),'в графике'],
+    ['Начислено',money(totals.earned),'по факту'],
+    ['Прогноз',money(totals.forecast),'за месяц']
+  ];
+  const cards=compact.map(([title,value,sub])=>{
+    const card=node('div',undefined,'quick-stat');
+    card.append(node('span',title,'glance-label'),node('strong',value),node('span',sub,'glance-detail'));
+    return card;
+  });
+  $('quickStats').replaceChildren(...cards);
+}
+function findNextShift(moved) {
+  const first=M.day(today());
+  for(let offset=0;offset<366;offset++) {
+    const date=new Date((first+offset)*86400000).toISOString().slice(0,10);
+    if (moved.has(date)) continue;
+    const {record,type,pay}=M.info(data,date);
+    const transfer=data.transfers?.[date];
+    if (transfer ? !transfer.done : M.isShift(type) && !record?.done) {
+      return {date,offset,type,pay,transfer:Boolean(transfer)};
+    }
+  }
+  return null;
 }
 function move(delta) {
   const {y,m} = M.split(view);
@@ -169,7 +210,7 @@ $('toggleLegend').onclick=()=>{
   legend.hidden = !legend.hidden;
   $('toggleLegend').setAttribute('aria-expanded',String(!legend.hidden));
 };
-for (const [type,label] of Object.entries({...M.types,extra:'П Подработка',transfer:'О Отработка',moved:'Смена перенесена'}).filter(([type])=>type!=='none')) {
+for (const [type,label] of Object.entries({...M.types,transfer:'Отработка',moved:'Смена перенесена'}).filter(([type])=>type!=='none')) {
   const entry=node('span');
   entry.append(node('i',undefined,type),document.createTextNode(label));
   $('legend').append(entry);

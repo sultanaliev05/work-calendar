@@ -78,7 +78,6 @@ a { color: inherit; }
 .cell.absence, .legend .absence, .swatch.absence { background: #47352e; color: #f1d5c8; }
 .cell.transfer, .legend .transfer { background: var(--transfer); color: #c9e6ff; }
 .cell.moved, .legend .moved { background: #29252a; color: #d3c3d6; }
-.cell.moved .date-number { text-decoration: line-through; }
 .marks { white-space: nowrap; font-size: .7rem; font-weight: 500; }
 .calendar-meta { margin-top: 5px; padding-inline: 3px; font-size: .83rem; }
 #toggleLegend {
@@ -95,6 +94,27 @@ summary { cursor: pointer; color: var(--muted); }
 }
 .legend span { display: flex; align-items: center; gap: 5px; }
 .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid #ffffff40; }
+.month-glance { display: grid; gap: 8px; margin-top: 9px; }
+.next-shift-tile {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  align-items: center; gap: 3px 12px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: linear-gradient(110deg,#302126,var(--card));
+}
+.next-shift-tile .glance-label { grid-column: 1 / -1; }
+.glance-label, .glance-detail { color: var(--muted); font-size: .78rem; }
+.glance-date, .next-shift-tile strong { color: var(--ink); font-size: .98rem; }
+.next-shift-tile .glance-detail:last-child { text-align: right; }
+.quick-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.quick-stat {
+  display: grid; align-content: center; gap: 3px; min-width: 0;
+  padding: 9px 10px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--card);
+}
+.quick-stat strong {
+  overflow-wrap: anywhere; font-size: clamp(.88rem,4vw,1.08rem);
+  font-variant-numeric: tabular-nums;
+}
 .bottom-nav {
   position: fixed; z-index: 1; inset: auto 0 0; background: #201b1e;
   padding: 5px max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom))
@@ -198,4 +218,10 @@ th:first-child { text-align: left; }
   .grid, .wd { gap: 5px; }
   .panel { padding: 20px; }
   dialog { inset: 0; margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: 20px; }
+}
+@media (max-width: 360px) {
+  .next-shift-tile { grid-template-columns: 1fr; }
+  .next-shift-tile .glance-detail:last-child { text-align: left; }
+  .quick-stat { padding-inline: 7px; }
+  .glance-label, .glance-detail { font-size: .73rem; }
 }
