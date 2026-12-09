@@ -8,6 +8,8 @@ const types = {none:'Без типа',work:'Смена',extra:'Подработ�
 const kinds = {advance:'Аванс',salary:'Зарплата',other:'Другая выплата'};
 const empty = () => ({version:1, settings:null, days:{}, payments:[], transfers:{}});
 const isShift = type => type === 'work' || type === 'extra';
+const isPeriodType = type => type === 'leave' || type === 'sick';
+const cycle = (mode, pattern) => mode === 'custom' ? pattern : presets[mode] ?? '';
 const validDate = value => typeof value === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(day(value)) && new Date(day(value)*86400000).toISOString().slice(0,10) === value;
 const period = value => typeof value === 'string' && validDate(value+'-01');
@@ -30,7 +32,10 @@ function validate(data) {
   if (s !== null && (!object(s) || !['manual','custom',...Object.keys(presets)].includes(s.mode) ||
       !(s.mode === 'manual' ? s.anchor === null : validDate(s.anchor)) || !amount(s.rate) ||
       !currency(s.currency) || !payDay(s.advance) || !payDay(s.salary) ||
+      (Object.hasOwn(s,'sickRate') && !amount(s.sickRate)) ||
       (s.mode === 'custom' && !(typeof s.pattern === 'string' && /^[РВ]{1,60}$/.test(s.pattern))))) return false;
+  if (s && Object.hasOwn(s,'phase') && (!Number.isInteger(s.phase) || s.phase < 1 ||
+      s.phase > (s.mode === 'manual' ? 1 : cycle(s.mode,s.pattern).length))) return false;
   const ids = new Set();
   return Object.entries(data.days).every(([date, r]) => validDate(date) && object(r) &&
     (r.type === null || Object.hasOwn(types,r.type)) &&
@@ -45,15 +50,20 @@ function validate(data) {
 }
 function scheduled(s,date) {
   if (!s || s.mode === 'manual' || date < s.anchor) return 'none';
-  const pattern = s.mode === 'custom' ? s.pattern : presets[s.mode];
-  return pattern[(day(date)-day(s.anchor)) % pattern.length] === 'Р' ? 'work' : 'off';
+  const pattern = cycle(s.mode,s.pattern);
+  const offset = (s.phase ?? 1)-1;
+  return pattern[(day(date)-day(s.anchor)+offset) % pattern.length] === 'Р' ? 'work' : 'off';
 }
 const monthLength = (y,m) => (Date.UTC(y,m+1,1)-Date.UTC(y,m,1))/86400000;
+function defaultPay(settings,type) {
+  if (type === 'sick') return settings?.sickRate ?? 0;
+  return isShift(type) ? settings?.rate ?? 0 : 0;
+}
 function info(data,date) {
   const record = data.days[date];
   const planned = scheduled(data.settings,date);
   const type = record?.type ?? planned;
-  const pay = record?.amount ?? (isShift(type) ? data.settings?.rate ?? 0 : 0);
+  const pay = record?.amount ?? defaultPay(data.settings,type);
   return { record, planned, type, pay };
 }
 function movedDates(data) {
@@ -91,5 +101,6 @@ function stats(data,y,m,moved=movedDates(data)) {
   out.net = out.earned + out.income - out.expense;
   return out;
 }
-globalThis.CalendarModel = {presets,types,kinds,empty,key,split,day,dateKey,validDate,currency,validate,scheduled,monthLength,info,isShift,movedDates,stats};
+globalThis.CalendarModel = {presets,types,kinds,empty,key,split,day,dateKey,validDate,currency,validate,cycle,
+  scheduled,monthLength,info,isShift,isPeriodType,defaultPay,movedDates,stats};
 })();

@@ -14,6 +14,7 @@ const numberOrNull = input => input.value === '' ? null : input.valueAsNumber;
 let data = M.empty();
 let view = today().slice(0,7)+'-01';
 let selected, paymentId, nextImport, setupStep, installPrompt, storageIssue;
+const dayPayDrafts = new Map();
 let screen = 'calendar';
 function status(message,error=false) {
   $('status').textContent = message;
@@ -174,18 +175,19 @@ for (const [type,label] of Object.entries({...M.types,extra:'П Подработ
   $('legend').append(entry);
 }
 $('legend').append(node('span','✓ Учтено в заработке'),node('span','• Заметка'),node('span','◇ Выплата'));
-function showSetupStep(step) {
+function showSetupStep(step, phase) {
   setupStep=step;
   $('step1').hidden=step!==1;
   $('step2').hidden=step!==2;
   const f=fields('setupForm');
-  f.rate.disabled=f.currency.disabled=f.advance.disabled=f.salary.disabled=step!==2;
+  f.rate.disabled=f.sickRate.disabled=f.currency.disabled=f.advance.disabled=f.salary.disabled=step!==2;
   $('back').hidden=step===1;
   $('forward').textContent=step===1?'Далее':'Сохранить';
   $('setupTitle').textContent=step===1?'Настройка графика':'Ставка и выплаты';
-  showScheduleFields();
+  showScheduleFields(phase);
 }
-function showScheduleFields() {
+const cleanPattern = value => value.toUpperCase().replace(/[\s,;/-]/g,'');
+function showScheduleFields(phase) {
   const f=fields('setupForm');
   $('anchorField').hidden=f.mode.value==='manual';
   $('customField').hidden=f.mode.value!=='custom';
@@ -193,6 +195,17 @@ function showScheduleFields() {
   f.anchor.disabled=setupStep!==1 || $('anchorField').hidden;
   f.pattern.disabled=setupStep!==1 || $('customField').hidden;
   f.pattern.setCustomValidity('');
+  const pattern=M.cycle(f.mode.value,cleanPattern(f.pattern.value));
+  const validPattern=/^[РВ]{1,60}$/.test(pattern);
+  const currentPhase=phase ?? Number(f.phase.value);
+  $('phaseField').hidden=!validPattern;
+  f.phase.disabled=setupStep!==1 || !validPattern;
+  f.phase.replaceChildren(...(validPattern ? Array.from(pattern,(mark,i)=>
+    new Option(`День ${i+1} · ${mark==='Р'?'смена':'выходной'}`,i+1)) : []));
+  f.phase.value=String(currentPhase>0 && currentPhase<=pattern.length?currentPhase:1);
+  $('phaseHelp').textContent=f.mode.value==='5/2'?
+    'Если работаешь с понедельника по пятницу, понедельник — день 1, суббота — день 6.':
+    'Если начал с середины цикла, выбери его день на дату начала учёта.';
 }
 function openSetup() {
   const s=data.settings;
@@ -201,17 +214,18 @@ function openSetup() {
   f.anchor.value=s?.anchor ?? today();
   f.pattern.value=s?.pattern ?? '';
   f.rate.value=s?.rate ?? '';
+  f.sickRate.value=s?.sickRate ?? '';
   f.currency.value=s?.currency ?? 'RUB';
   f.currency.setCustomValidity('');
   f.advance.value=s?.advance ?? '';
   f.salary.value=s?.salary ?? '';
-  showSetupStep(1);
+  showSetupStep(1,s?.phase??1);
   dialogs.open($('setup'),{save:()=>submitSetup(true)});
 }
 $('start').onclick=$('settings').onclick=openSetup;
 $('back').onclick=()=>showSetupStep(1);
-fields('setupForm').mode.onchange=showScheduleFields;
-fields('setupForm').pattern.oninput=e=>e.target.setCustomValidity('');
+fields('setupForm').mode.onchange=()=>showScheduleFields();
+fields('setupForm').pattern.oninput=()=>showScheduleFields();
 fields('setupForm').currency.oninput=e=>e.target.setCustomValidity('');
 $('setupForm').onsubmit=e=>{
   e.preventDefault();
@@ -220,7 +234,7 @@ $('setupForm').onsubmit=e=>{
 function submitSetup(complete) {
   const f=fields('setupForm');
   const mode=f.mode.value;
-  const pattern=f.pattern.value.toUpperCase().replace(/[\s,;/-]/g,'');
+  const pattern=cleanPattern(f.pattern.value);
   if (setupStep===1) {
     if (mode==='custom' && !/^[РВ]{1,60}$/.test(pattern)) {
       f.pattern.setCustomValidity('Введите от 1 до 60 дней буквами Р и В.');
@@ -241,7 +255,8 @@ function submitSetup(complete) {
       (Object.keys(data.days).length || data.payments.length) &&
       !confirm('Все записанные суммы будут показаны в новой валюте без пересчёта. Продолжить?')) return;
   const settings={mode,anchor:mode==='manual'?null:f.anchor.value,pattern:mode==='custom'?pattern:'',
-    rate:numberOrNull(f.rate)??0,currency,advance:numberOrNull(f.advance),salary:numberOrNull(f.salary)};
+    phase:mode==='manual'?1:Number(f.phase.value),rate:numberOrNull(f.rate)??0,
+    sickRate:numberOrNull(f.sickRate)??0,currency,advance:numberOrNull(f.advance),salary:numberOrNull(f.salary)};
   if (commit({...data,settings})) dialogs.close($('setup'));
 }
 
@@ -251,14 +266,17 @@ function openDay(date) {
   const movedTo = M.movedDates(data).get(date);
   const transfer = data.transfers?.[date];
   const f=fields('dayForm');
-  f.type.replaceChildren(new Option('По графику · '+M.types[planned],'auto'),
-    ...Object.entries(M.types).map(([id,label])=>new Option(label,id)));
+  dayPayDrafts.clear();
   f.type.value=record?.type??'auto';
   f.amount.value=record?.amount??'';
   f.done.checked=record?.done??false;
   f.income.value=record?.income||'';
   f.expense.value=record?.expense||'';
   f.note.value=record?.note??'';
+  f.rangeStart.value=f.rangeStart.max=date;
+  f.rangeEnd.value=f.rangeEnd.min=date;
+  createDayChoices(planned);
+  showDayChoices(false);
   $('dayTitle').textContent=dateLabel(date);
   $('baseFields').hidden=Boolean(movedTo);
   $('dayAmount').hidden=Boolean(movedTo);
@@ -266,21 +284,112 @@ function openDay(date) {
   $('movedNotice').hidden=!movedTo;
   $('movedNotice').textContent=movedTo?'Смена перенесена на '+dateLabel(movedTo):'';
   $('openTransfer').textContent=transfer?'Отработка за '+dateLabel(transfer.from):'Назначить отработку';
-  $('dayDetails').open=Boolean(record?.income || record?.expense || (!movedTo && record?.amount!=null && !record.done));
+  $('dayDetails').open=Boolean(record?.income || record?.expense ||
+    (!movedTo && !M.isPeriodType(f.type.value) && record?.amount!=null && !record.done));
   $('clearDay').hidden=!record || Boolean(movedTo);
-  updateDefaultAmount();
+  updateDayFields(Boolean(movedTo));
   dialogs.open($('dayDialog'));
 }
-function updateDefaultAmount() {
+function createDayChoices(planned) {
+  const choices = Object.entries({auto:'По графику · '+M.types[planned],...M.types}).map(([type,label])=>{
+    const button=node('button',undefined,'day-option');
+    button.type='button';
+    button.dataset.type=type;
+    const swatch=node('span',undefined,'swatch '+(type==='auto'?planned:type));
+    swatch.setAttribute('aria-hidden','true');
+    button.append(swatch,node('span',label));
+    button.onclick=()=>chooseDayType(type);
+    return button;
+  });
+  $('dayChoices').replaceChildren(...choices);
+}
+function showDayChoices(open, focus=false) {
+  $('dayChoices').hidden=!open;
+  $('openTypes').setAttribute('aria-expanded',String(open));
+  if (focus) {
+    const target=open?$('dayChoices').querySelector('[aria-pressed="true"]'):$('openTypes');
+    target?.focus({preventScroll:true});
+  }
+}
+$('openTypes').onclick=()=>showDayChoices($('dayChoices').hidden,true);
+$('dayDialog').addEventListener('keydown',event=>{
+  if (event.key==='Escape' && !$('dayChoices').hidden) {
+    event.preventDefault();
+    showDayChoices(false,true);
+  }
+});
+function chooseDayType(type) {
+  const f=fields('dayForm');
+  const previous=f.type.value;
+  if (type!==previous && (M.isPeriodType(type) || M.isPeriodType(previous))) {
+    dayPayDrafts.set(previous,{amount:f.amount.value,done:f.done.checked});
+    const draft=dayPayDrafts.get(type);
+    f.amount.value=draft?.amount??'';
+    f.done.checked=draft?.done??false;
+  }
+  f.type.value=type;
+  updateDayFields(false);
+  showDayChoices(false,true);
+}
+function updateDayFields(moved) {
   const f=fields('dayForm');
   const type=f.type.value==='auto'?M.scheduled(data.settings,selected):f.type.value;
-  f.amount.placeholder=M.isShift(type) && data.settings?'По ставке · '+data.settings.rate:'0';
+  const isPeriod=!moved && M.isPeriodType(type);
+  for (const choice of $('dayChoices').children) {
+    const active=choice.dataset.type===f.type.value;
+    choice.setAttribute('aria-pressed',String(active));
+    if(active) $('currentType').textContent=choice.lastElementChild.textContent;
+  }
+  $('rangeFields').hidden=!isPeriod;
+  f.rangeStart.disabled=f.rangeEnd.disabled=!isPeriod;
+  f.rangeStart.required=f.rangeEnd.required=isPeriod;
+  f.rangeEnd.setCustomValidity('');
+  if (isPeriod) $('rangeFields').append($('dayAmount'));
+  else {
+    $('dayDetailsTitle').after($('dayAmount'));
+    f.rangeStart.value=f.rangeEnd.value=selected;
+  }
+  $('dayDetailsTitle').textContent=isPeriod?'Доп. доходы и расходы за открытый день':'Оплата, доходы и расходы';
+  $('dayDoneHelp').textContent=isPeriod?'Отметь, если оплата подтверждена за все дни периода.':
+    'Отметь, когда день отработан или оплата за него подтверждена. До этого сумма входит только в прогноз.';
+  const rate=M.defaultPay(data.settings,type);
+  f.amount.placeholder=rate?'По ставке · '+rate:'0';
+  updateRangeHint();
 }
-fields('dayForm').type.onchange=updateDefaultAmount;
-function storeDay(record) {
+function updateRangeHint() {
+  const f=fields('dayForm');
+  const start=f.rangeStart.value, end=f.rangeEnd.value;
+  const valid=M.validDate(start) && M.validDate(end) && start<=selected && selected<=end;
+  const count=valid?M.day(end)-M.day(start)+1:0;
+  $('rangeHint').textContent=count?
+    'Дней в периоде: '+count+'. Оплата указана за один день.':
+    'Период должен включать открытый день.';
+  return count;
+}
+for (const input of [fields('dayForm').rangeStart,fields('dayForm').rangeEnd]) input.oninput=()=>{
+  fields('dayForm').rangeEnd.setCustomValidity('');
+  updateRangeHint();
+};
+function periodDays(f) {
+  const count=updateRangeHint();
+  const error=!count?'Период должен включать открытый день.':
+    count>3660?'Период слишком большой. Выбери более короткий отрезок.':'';
+  if (error) {
+    f.rangeEnd.setCustomValidity(error);
+    f.rangeEnd.reportValidity();
+    return null;
+  }
+  const start=M.day(f.rangeStart.value);
+  return Array.from({length:count},(_,i)=>new Date((start+i)*86400000).toISOString().slice(0,10));
+}
+function storeDay(record, dates=[selected]) {
   const days={...data.days};
-  if (record) days[selected]=record;
-  else delete days[selected];
+  if (record) {
+    for(const date of dates) {
+      const before=days[date];
+      days[date]=date===selected?record:{...record,note:before?.note??'',income:before?.income??0,expense:before?.expense??0};
+    }
+  } else delete days[selected];
   if (commit({...data,days})) dialogs.close($('dayDialog'));
 }
 $('dayForm').onsubmit=e=>{
@@ -292,8 +401,25 @@ $('dayForm').onsubmit=e=>{
   const done=moved ? old?.done??false : f.done.checked;
   const selectedType=type??M.scheduled(data.settings,selected);
   const amount=moved ? old?.amount??null :
-    numberOrNull(f.amount)??(done?(M.isShift(selectedType)?data.settings?.rate??0:0):null);
+    numberOrNull(f.amount)??(done?M.defaultPay(data.settings,selectedType):null);
   const record={type:done&&!moved?selectedType:type,amount,done,income:numberOrNull(f.income)??0,expense:numberOrNull(f.expense)??0,note:f.note.value.trim()};
+  if (!moved && M.isPeriodType(type)) {
+    const dates=periodDays(f);
+    if (!dates) return;
+    const movedDates=M.movedDates(data);
+    const conflict=dates.find(date=>movedDates.has(date));
+    if (conflict) {
+      alert('За '+dateLabel(conflict)+' уже назначена отработка. Измени период или сначала отмени перенос.');
+      return;
+    }
+    const replaces=dates.some(date=>{
+      const saved=data.days[date];
+      return date!==selected && saved && (saved.done || saved.amount!==null || (saved.type!==null && saved.type!==type));
+    });
+    if (replaces && !confirm('В периоде есть дни с ручными правками графика или оплаты. Применить новые тип и оплату ко всему периоду, сохранив заметки, доходы и расходы?')) return;
+    storeDay(record,dates);
+    return;
+  }
   storeDay(type!==null || amount!==null || done || record.income || record.expense || record.note ? record : null);
 };
 $('clearDay').onclick=()=>{ if (!M.movedDates(data).has(selected)) storeDay(null); };

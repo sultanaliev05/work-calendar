@@ -1,8 +1,8 @@
 
 'use strict';
 const prefix = 'my-shift-calendar:'+self.registration.scope+':';
-const cacheName = prefix+'v3';
-const shell = ['./','./index.html','./model.js?v=3','./app.js?v=3','./dialogs.js?v=3','./style.css?v=3',
+const cacheName = prefix+'v4';
+const shell = ['./','./index.html','./model.js?v=4','./app.js?v=4','./dialogs.js?v=4','./style.css?v=4',
   './manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const urls = new Set(shell.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>{

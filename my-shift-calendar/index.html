@@ -9,10 +9,10 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=3">
-<script src="./model.js?v=3" defer></script>
-<script src="./dialogs.js?v=3" defer></script>
-<script src="./app.js?v=3" defer></script>
+<link rel="stylesheet" href="./style.css?v=4">
+<script src="./model.js?v=4" defer></script>
+<script src="./dialogs.js?v=4" defer></script>
+<script src="./app.js?v=4" defer></script>
 </head>
 <body data-screen="calendar">
 <main class="wrap">
@@ -42,10 +42,14 @@
 <noscript>Для работы календаря включите JavaScript.</noscript>
 <dialog id="setup"><form id="setupForm"><div class="head"><h2 id="setupTitle">Настройка графика</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
 <div id="step1"><label>График<select name="mode"><option value="manual">Ручной режим</option><option value="2/2">2/2</option><option value="3/3">3/3</option><option value="5/2">5/2</option><option value="custom">Произвольный цикл</option></select></label>
-<div id="anchorField"><label>Дата начала цикла<input type="date" name="anchor" min="1000-01-01" max="9999-12-31"></label><p>С этой даты начинается первый день цикла. Для графика 5/2 выберите понедельник, если выходные должны приходиться на субботу и воскресенье.</p></div>
-<div id="customField"><label>Последовательность дней<input name="pattern" maxlength="120" placeholder="РРВРВВ"></label><p>Р — смена, В — выходной. Последовательность повторяется.</p></div></div>
+<div id="anchorField"><label>Дата начала учёта<input type="date" name="anchor" min="1000-01-01" max="9999-12-31"></label></div>
+<div id="customField"><label>Последовательность дней<input name="pattern" maxlength="120" placeholder="РРВРВВ"></label><p>Р — смена, В — выходной. Последовательность повторяется.</p></div>
+<div id="phaseField"><label>Какой это день цикла?<select name="phase" aria-describedby="phaseHelp"></select></label>
+<p id="phaseHelp">Если начал с середины цикла, выбери его день на дату начала учёта.</p></div></div>
 <div id="step2" hidden><div class="fields"><label>Ставка за смену<input name="rate" type="number" min="0" max="1000000000" step="any" placeholder="0"></label><label>Валюта (ISO)<input name="currency" maxlength="3" pattern="[A-Za-z]{3}" list="currencies" required></label></div>
 <datalist id="currencies"><option value="RUB"><option value="USD"><option value="EUR"><option value="KZT"><option value="BYN"><option value="UZS"><option value="UAH"><option value="AZN"><option value="GEL"></datalist>
+<label>Ставка за день больничного<input name="sickRate" type="number" inputmode="decimal" min="0" max="1000000000" step="any" placeholder="0" aria-describedby="sickRateHelp"></label>
+<p id="sickRateHelp">По умолчанию больничный не оплачивается. Можно задать ставку здесь или указать другую сумму для конкретного периода.</p>
 <label>День аванса по плану<input name="advance" type="number" min="1" max="31" placeholder="По желанию"></label>
 <label>День зарплаты по плану<input name="salary" type="number" min="1" max="31" placeholder="По желанию"></label><p>Даты появятся в календаре. Поступления добавляются в разделе «Выплаты».</p></div>
 <div class="dialog-actions"><button type="button" id="back" hidden>Назад</button><button type="submit" id="forward" class="primary">Далее</button></div></form></dialog>
@@ -53,13 +57,25 @@
 <p class="day-state" id="movedNotice" hidden></p>
 <button type="button" class="transfer-link" id="openTransfer">Назначить отработку</button>
 <div id="baseFields">
-<label>Тип дня<select name="type"></select></label>
+<div class="type-picker">
+<span class="field-label" id="typeLabel">Тип дня</span>
+<input type="hidden" name="type">
+<button type="button" id="openTypes" aria-labelledby="typeLabel currentType" aria-controls="dayChoices" aria-expanded="false"><span id="currentType"></span><span aria-hidden="true">⌄</span></button>
+<div id="dayChoices" class="day-choices" role="group" aria-labelledby="typeLabel" hidden></div>
+</div>
+<div id="rangeFields" class="range-fields" hidden>
+<div class="fields">
+<label>Начало<input name="rangeStart" type="date" min="1000-01-01" max="9999-12-31"></label>
+<label>Конец<input name="rangeEnd" type="date" min="1000-01-01" max="9999-12-31"></label>
+</div>
+<p id="rangeHint" class="field-help" aria-live="polite"></p>
+</div>
 <label class="check"><input name="done" type="checkbox" aria-describedby="dayDoneHelp"> Учесть в фактическом заработке</label>
 <p id="dayDoneHelp" class="field-help">Отметь, когда день отработан или оплата за него подтверждена. До этого сумма входит только в прогноз.</p>
 </div>
 <label>Заметка<textarea name="note" rows="2" maxlength="2000"></textarea></label>
-<details id="dayDetails"><summary>Оплата, доходы и расходы</summary>
-<label id="dayAmount">Оплата за день<input name="amount" type="number" min="0" max="1000000000" step="any"></label>
+<details id="dayDetails"><summary id="dayDetailsTitle">Оплата, доходы и расходы</summary>
+<label id="dayAmount">Оплата за день<input name="amount" type="number" inputmode="decimal" min="0" max="1000000000" step="any"></label>
 <div class="fields"><label>Доп. доход<input name="income" type="number" min="0" max="1000000000" step="any"></label><label>Расход<input name="expense" type="number" min="0" max="1000000000" step="any"></label></div>
 </details><div class="dialog-actions"><button type="button" id="clearDay">Очистить запись</button><button class="primary">Сохранить</button></div></form></dialog>
 <dialog id="transferDialog"><form id="transferForm">
