@@ -189,6 +189,18 @@ function move(delta) {
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('today').onclick = () => { view=today().slice(0,7)+'-01'; render(); openScreen('calendar'); };
+$('monthPicker').onclick = () => {
+  $('monthInput').value=view.slice(0,7);
+  dialogs.open($('monthDialog'));
+};
+$('jumpMonth').onclick = () => {
+  const target=$('monthInput').value;
+  if (!M.validDate(target+'-01')) { $('monthInput').reportValidity(); return; }
+  view=target+'-01';
+  render();
+  openScreen('calendar',false);
+  dialogs.close($('monthDialog'));
+};
 function openScreen(name, scroll = true) {
   const target = $(name+'Screen') ?? $('calendarScreen');
   name = target.dataset.screen;

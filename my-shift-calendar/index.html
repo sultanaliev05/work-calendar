@@ -9,16 +9,16 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=8">
-<script src="./themes.js?v=8" defer></script>
-<script src="./model.js?v=8" defer></script>
-<script src="./dialogs.js?v=8" defer></script>
-<script src="./app.js?v=8" defer></script>
+<link rel="stylesheet" href="./style.css?v=9">
+<script src="./themes.js?v=9" defer></script>
+<script src="./model.js?v=9" defer></script>
+<script src="./dialogs.js?v=9" defer></script>
+<script src="./app.js?v=9" defer></script>
 </head>
 <body data-screen="calendar">
 <main class="wrap">
 <header class="bar"><button id="home" class="brand"><span aria-hidden="true">▦</span> Мой график</button><button id="today">Сегодня</button></header>
-<div class="period" id="period"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 id="month" aria-live="polite">Календарь</h1><button id="next" aria-label="Следующий месяц">›</button></div>
+<div class="period" id="period"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 aria-live="polite"><button type="button" id="monthPicker" class="month-picker" aria-label="Выбрать месяц"><span id="month">Календарь</span><span aria-hidden="true">⌄</span></button></h1><button id="next" aria-label="Следующий месяц">›</button></div>
 <section class="calendar" aria-labelledby="month" id="calendarScreen" data-screen="calendar">
 <p id="startup" role="status">Загрузка календаря… <a href="./" id="retry" hidden>Попробовать снова</a></p>
 <div class="wd" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
@@ -113,6 +113,9 @@
 <div class="fields"><label>Дата поступления<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label><label>За месяц<input name="period" type="month" placeholder="ГГГГ-ММ" min="1000-01" max="9999-12" required></label></div>
 <div class="fields"><label>Вид выплаты<select name="kind"><option value="advance">Аванс</option><option value="salary">Зарплата</option><option value="other">Другая выплата</option></select></label><label>Сумма<input name="amount" type="number" min="0.0001" max="1000000000" step="any" required></label></div>
 <label>Комментарий<input name="note" maxlength="200"></label><div class="dialog-actions"><button type="button" id="deletePayment">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
+<dialog id="monthDialog"><div class="head"><h2>Перейти к месяцу</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
+<label>Месяц и год<input id="monthInput" type="month" min="1000-01" max="9999-12" required autofocus></label>
+<div class="dialog-actions"><button type="button" data-close>Отмена</button><button type="button" id="jumpMonth" class="primary">Открыть</button></div></dialog>
 <dialog id="statsDialog"><div class="head"><h2 id="statsTitle"></h2><button type="button" data-close aria-label="Закрыть">×</button></div><div id="annual"></div></dialog>
 <dialog id="importDialog"><div class="head"><h2>Восстановить копию</h2><button type="button" data-close aria-label="Закрыть">×</button></div><p id="importInfo"></p><p>Импорт заменит текущие настройки, записи дней и выплаты. Перед заменой можно скачать текущую копию.</p><div class="dialog-actions"><button id="backupFirst">Скачать копию</button><button id="restore" class="primary">Заменить данные</button></div></dialog>
 <template id="draftPrompt"><section class="draft-prompt" aria-label="Несохранённые изменения">
