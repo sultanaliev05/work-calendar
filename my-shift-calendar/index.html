@@ -9,18 +9,21 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css">
-<script src="./model.js" defer></script>
-<script src="./app.js" defer></script>
+<link rel="stylesheet" href="./style.css?v=3">
+<script src="./model.js?v=3" defer></script>
+<script src="./dialogs.js?v=3" defer></script>
+<script src="./app.js?v=3" defer></script>
 </head>
-<body>
+<body data-screen="calendar">
 <main class="wrap">
-<header class="bar"><a class="brand" href="./"><span aria-hidden="true">▦</span> Мой график</a><button id="today">Сегодня</button></header>
-<div class="period" id="period"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 id="month" aria-live="polite"></h1><button id="next" aria-label="Следующий месяц">›</button></div>
+<header class="bar"><button id="home" class="brand"><span aria-hidden="true">▦</span> Мой график</button><button id="today">Сегодня</button></header>
+<div class="period" id="period"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 id="month" aria-live="polite">Календарь</h1><button id="next" aria-label="Следующий месяц">›</button></div>
 <section class="calendar" aria-labelledby="month" id="calendarScreen" data-screen="calendar">
+<p id="startup" role="status">Загрузка календаря… <a href="./" id="retry" hidden>Попробовать снова</a></p>
 <div class="wd" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
 <div class="grid" id="grid"></div>
-<div class="calendar-meta"><p id="schedule"></p><details class="legend-details"><summary>Обозначения</summary><div class="legend" id="legend"></div></details></div>
+<div class="calendar-meta"><p id="schedule"></p><button id="toggleLegend" aria-controls="legend" aria-expanded="false">Обозначения <span aria-hidden="true">⌄</span></button></div>
+<div class="legend" id="legend" hidden></div>
 <section id="welcome" class="welcome panel" hidden><div><h2>Настройте свой график</h2><p>Выберите цикл смен или ручной режим.</p></div><button class="primary" id="start">Начать настройку</button></section>
 </section>
 <section class="panel summary" id="summaryScreen" data-screen="summary" hidden><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>
@@ -51,7 +54,8 @@
 <button type="button" class="transfer-link" id="openTransfer">Назначить отработку</button>
 <div id="baseFields">
 <label>Тип дня<select name="type"></select></label>
-<label class="check"><input name="done" type="checkbox"> Начислено по факту</label>
+<label class="check"><input name="done" type="checkbox" aria-describedby="dayDoneHelp"> Учесть в фактическом заработке</label>
+<p id="dayDoneHelp" class="field-help">Отметь, когда день отработан или оплата за него подтверждена. До этого сумма входит только в прогноз.</p>
 </div>
 <label>Заметка<textarea name="note" rows="2" maxlength="2000"></textarea></label>
 <details id="dayDetails"><summary>Оплата, доходы и расходы</summary>
@@ -63,7 +67,8 @@
 <p id="transferTarget"></p>
 <label>За какую дату отработка?<input name="from" type="date" min="1000-01-01" max="9999-12-31" required></label>
 <p id="transferPreview" aria-live="polite"></p>
-<label class="check"><input name="done" type="checkbox"> Начислено по факту</label>
+<label class="check"><input name="done" type="checkbox" aria-describedby="transferDoneHelp"> Учесть в фактическом заработке</label>
+<p id="transferDoneHelp" class="field-help">Отметь, когда отработка выполнена. Полученные деньги можно записать во вкладке «Выплаты».</p>
 <div class="dialog-actions"><button type="button" id="removeTransfer" hidden>Отменить перенос</button><button class="primary">Сохранить</button></div>
 </form></dialog>
 <dialog id="paymentDialog"><form id="paymentForm"><div class="head"><h2 id="paymentTitle">Выплата</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
@@ -72,4 +77,21 @@
 <label>Комментарий<input name="note" maxlength="200"></label><div class="dialog-actions"><button type="button" id="deletePayment">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
 <dialog id="statsDialog"><div class="head"><h2 id="statsTitle"></h2><button type="button" data-close aria-label="Закрыть">×</button></div><div id="annual"></div></dialog>
 <dialog id="importDialog"><div class="head"><h2>Восстановить копию</h2><button type="button" data-close aria-label="Закрыть">×</button></div><p id="importInfo"></p><p>Импорт заменит текущие настройки, записи дней и выплаты. Перед заменой можно скачать текущую копию.</p><div class="dialog-actions"><button id="backupFirst">Скачать копию</button><button id="restore" class="primary">Заменить данные</button></div></dialog>
+<template id="draftPrompt"><section class="draft-prompt" aria-label="Несохранённые изменения">
+<h2>Есть несохранённые изменения</h2>
+<p>Сохранить изменения перед закрытием?</p>
+<div class="draft-actions">
+<button class="primary" type="button" data-save-draft>Сохранить</button>
+<button type="button" data-keep-editing>Продолжить редактирование</button>
+<button type="button" data-discard-draft>Закрыть без сохранения</button>
+</div></section></template>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const startup = document.getElementById('startup');
+  if (!startup.hidden) {
+    startup.firstChild.textContent = 'Календарь не загрузился. ';
+    document.getElementById('retry').hidden = false;
+  }
+});
+</script>
 </body></html>

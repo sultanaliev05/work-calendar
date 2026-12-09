@@ -2,6 +2,7 @@
 (() => {
 'use strict';
 const M = CalendarModel;
+const dialogs = CalendarDialogs;
 const $ = id => document.getElementById(id);
 const fields = id => $(id).elements;
 const key = 'my-shift-calendar:v1:' + new URL('./',location.href).pathname;
@@ -140,25 +141,39 @@ function move(delta) {
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('today').onclick = () => { view=today().slice(0,7)+'-01'; render(); openScreen('calendar'); };
-function openScreen(name) {
+function openScreen(name, scroll = true) {
+  const target = $(name+'Screen') ?? $('calendarScreen');
+  name = target.dataset.screen;
+  target.hidden = false;
   screen = name;
-  for (const panel of document.querySelectorAll('[data-screen]')) panel.hidden = panel.dataset.screen !== name;
+  for (const panel of document.querySelectorAll('section[data-screen]')) {
+    if (panel !== target) panel.hidden = true;
+  }
   for (const button of document.querySelectorAll('[data-open]')) {
     if (button.dataset.open === name) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   }
   $('period').hidden = name === 'more';
   document.body.dataset.screen = name;
-  window.scrollTo(0,0);
+  if (scroll) window.scrollTo(0,0);
 }
+$('home').onclick = () => openScreen('calendar');
 for (const button of document.querySelectorAll('[data-open]')) button.onclick = () => openScreen(button.dataset.open);
-for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
+window.addEventListener('pageshow',()=>openScreen(screen,false));
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden) openScreen(screen,false);
+});
+$('toggleLegend').onclick=()=>{
+  const legend = $('legend');
+  legend.hidden = !legend.hidden;
+  $('toggleLegend').setAttribute('aria-expanded',String(!legend.hidden));
+};
 for (const [type,label] of Object.entries({...M.types,extra:'П Подработка',transfer:'О Отработка',moved:'Смена перенесена'}).filter(([type])=>type!=='none')) {
   const entry=node('span');
   entry.append(node('i',undefined,type),document.createTextNode(label));
   $('legend').append(entry);
 }
-$('legend').append(node('span','✓ Начислено'),node('span','• Заметка'),node('span','◇ Выплата'));
+$('legend').append(node('span','✓ Учтено в заработке'),node('span','• Заметка'),node('span','◇ Выплата'));
 function showSetupStep(step) {
   setupStep=step;
   $('step1').hidden=step!==1;
@@ -191,7 +206,7 @@ function openSetup() {
   f.advance.value=s?.advance ?? '';
   f.salary.value=s?.salary ?? '';
   showSetupStep(1);
-  $('setup').showModal();
+  dialogs.open($('setup'),{save:()=>submitSetup(true)});
 }
 $('start').onclick=$('settings').onclick=openSetup;
 $('back').onclick=()=>showSetupStep(1);
@@ -200,7 +215,10 @@ fields('setupForm').pattern.oninput=e=>e.target.setCustomValidity('');
 fields('setupForm').currency.oninput=e=>e.target.setCustomValidity('');
 $('setupForm').onsubmit=e=>{
   e.preventDefault();
-  const f=e.target.elements;
+  submitSetup(false);
+};
+function submitSetup(complete) {
+  const f=fields('setupForm');
   const mode=f.mode.value;
   const pattern=f.pattern.value.toUpperCase().replace(/[\s,;/-]/g,'');
   if (setupStep===1) {
@@ -210,8 +228,8 @@ $('setupForm').onsubmit=e=>{
       return;
     }
     showSetupStep(2);
-    f.rate.focus();
-    return;
+    if (!complete) { f.rate.focus(); return; }
+    if (!$('setupForm').reportValidity()) return;
   }
   const currency=f.currency.value.toUpperCase();
   if (!M.currency(currency)) {
@@ -224,8 +242,8 @@ $('setupForm').onsubmit=e=>{
       !confirm('Все записанные суммы будут показаны в новой валюте без пересчёта. Продолжить?')) return;
   const settings={mode,anchor:mode==='manual'?null:f.anchor.value,pattern:mode==='custom'?pattern:'',
     rate:numberOrNull(f.rate)??0,currency,advance:numberOrNull(f.advance),salary:numberOrNull(f.salary)};
-  if (commit({...data,settings})) $('setup').close();
-};
+  if (commit({...data,settings})) dialogs.close($('setup'));
+}
 
 function openDay(date) {
   selected=date;
@@ -251,7 +269,7 @@ function openDay(date) {
   $('dayDetails').open=Boolean(record?.income || record?.expense || (!movedTo && record?.amount!=null && !record.done));
   $('clearDay').hidden=!record || Boolean(movedTo);
   updateDefaultAmount();
-  $('dayDialog').showModal();
+  dialogs.open($('dayDialog'));
 }
 function updateDefaultAmount() {
   const f=fields('dayForm');
@@ -263,10 +281,7 @@ function storeDay(record) {
   const days={...data.days};
   if (record) days[selected]=record;
   else delete days[selected];
-  if (commit({...data,days})) {
-    $('dayDialog').close();
-    $('grid').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
-  }
+  if (commit({...data,days})) dialogs.close($('dayDialog'));
 }
 $('dayForm').onsubmit=e=>{
   e.preventDefault();
@@ -306,16 +321,16 @@ function updateTransferPreview(resetDone=false) {
     'Оплата '+money(Math.round(source.pay*100))+' · '+(hasDestinationShift?'смена добавится к уже записанной на этот день.':'смена перейдёт на эту дату.');
   return source;
 }
-$('openTransfer').onclick=()=>{
+$('openTransfer').onclick=()=>dialogs.dismiss($('dayDialog'),openTransfer);
+function openTransfer() {
   const f=fields('transferForm');
   const transfer=data.transfers?.[selected];
   f.from.value=transfer?.from??'';
   $('transferTarget').textContent='День отработки · '+dateLabel(selected);
   $('removeTransfer').hidden=!transfer;
   updateTransferPreview(true);
-  $('dayDialog').close();
-  $('transferDialog').showModal();
-};
+  dialogs.open($('transferDialog'));
+}
 fields('transferForm').from.oninput=()=>updateTransferPreview(true);
 $('transferForm').onsubmit=event=>{
   event.preventDefault();
@@ -323,16 +338,17 @@ $('transferForm').onsubmit=event=>{
   const source=updateTransferPreview();
   if (source.error) { f.from.reportValidity(); return; }
   const transfers={...data.transfers,[selected]:{from:f.from.value,amount:source.pay,done:f.done.checked}};
-  if (commit({...data,transfers})) $('transferDialog').close();
+  if (commit({...data,transfers})) dialogs.close($('transferDialog'));
 };
 $('removeTransfer').onclick=()=>{
   const transfers={...data.transfers};
   delete transfers[selected];
-  if (commit({...data,transfers})) $('transferDialog').close();
+  if (commit({...data,transfers})) dialogs.close($('transferDialog'));
 };
-$('transferDialog').onclose=()=>{
+function restoreDayFocus() {
   if (screen==='calendar') $('grid').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
-};
+}
+$('dayDialog').onclose=$('transferDialog').onclose=restoreDayFocus;
 function openPayment(payment) {
   const f=fields('paymentForm');
   paymentId=payment?.id??null;
@@ -343,7 +359,7 @@ function openPayment(payment) {
   f.note.value=payment?.note??'';
   $('paymentTitle').textContent=payment?'Изменить выплату':'Добавить выплату';
   $('deletePayment').hidden=!payment;
-  $('paymentDialog').showModal();
+  dialogs.open($('paymentDialog'));
 }
 $('addPayment').onclick=()=>openPayment();
 $('paymentForm').onsubmit=e=>{
@@ -356,11 +372,11 @@ $('paymentForm').onsubmit=e=>{
   if (commit({...data,payments})) {
     view=payment.period+'-01';
     render();
-    $('paymentDialog').close();
+    dialogs.close($('paymentDialog'));
   }
 };
 $('deletePayment').onclick=()=>{
-  if (commit({...data,payments:data.payments.filter(p=>p.id!==paymentId)})) $('paymentDialog').close();
+  if (commit({...data,payments:data.payments.filter(p=>p.id!==paymentId)})) dialogs.close($('paymentDialog'));
 };
 $('stats').onclick=()=>{
   const {y}=M.split(view);
@@ -399,7 +415,7 @@ $('stats').onclick=()=>{
   wrapper.tabIndex=0;
   wrapper.append(table);
   $('annual').replaceChildren(wrapper);
-  $('statsDialog').showModal();
+  dialogs.open($('statsDialog'));
 };
 function exportData() {
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -424,13 +440,13 @@ $('file').onchange=async e=>{
     if(!M.validate(candidate)) throw new Error('Invalid format');
     nextImport=candidate;
     $('importInfo').textContent='В копии записей дней: '+Object.keys(candidate.days).length+'. Выплат: '+candidate.payments.length+'.';
-    $('importDialog').showModal();
+    dialogs.open($('importDialog'));
   } catch {
     status('Файл не удалось открыть. Выберите JSON-копию «Мой график» размером до 10 МБ.',true);
   }
 };
 $('restore').onclick=()=>{
-  if (nextImport && commit(nextImport)) $('importDialog').close();
+  if (nextImport && commit(nextImport)) dialogs.close($('importDialog'));
 };
 $('importDialog').onclose=()=>{nextImport=null;};
 window.addEventListener('storage',event=>{
@@ -460,4 +476,5 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   });
 }
 render();
+$('startup').hidden=true;
 })();

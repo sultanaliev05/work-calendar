@@ -42,7 +42,10 @@ a { color: inherit; }
 }
 .bar, .head, .calendar-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .bar { height: 49px; padding-inline: 2px; }
-.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 750; }
+.brand {
+  display: flex; align-items: center; gap: 8px; font-weight: 750;
+  background: transparent; border-color: transparent; padding: 0;
+}
 .brand span {
   display: grid; place-items: center; width: 32px; height: 32px;
   border-radius: 10px; background: #542630; color: var(--accent); font-size: 1.15rem;
@@ -77,9 +80,19 @@ a { color: inherit; }
 .cell.moved, .legend .moved { background: #29252a; color: #d3c3d6; }
 .cell.moved .date-number { text-decoration: line-through; }
 .marks { white-space: nowrap; font-size: .7rem; font-weight: 500; }
-.calendar-meta { align-items: flex-start; margin-top: 10px; padding-inline: 3px; flex-wrap: wrap; font-size: .83rem; }
+.calendar-meta { margin-top: 5px; padding-inline: 3px; font-size: .83rem; }
+#toggleLegend {
+  flex: 0 0 auto; border-color: transparent; background: transparent; color: var(--muted);
+  font-size: inherit; padding-inline: 6px; -webkit-tap-highlight-color: transparent;
+}
+#toggleLegend span { display: inline-block; margin-inline-start: 3px; }
+#toggleLegend[aria-expanded="true"] { color: var(--ink); }
+#toggleLegend[aria-expanded="true"] span { transform: rotate(180deg); }
 summary { cursor: pointer; color: var(--muted); }
-.legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; color: var(--muted); }
+.legend {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 10px; border: 1px solid var(--line);
+  border-radius: 12px; color: var(--muted); font-size: .83rem;
+}
 .legend span { display: flex; align-items: center; gap: 5px; }
 .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid #ffffff40; }
 .bottom-nav {
@@ -105,6 +118,8 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-
 #status { margin: 12px 4px 0; }
 body:not([data-screen="more"]) #status:not(.show-status) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #status.error { color: #ffacb8; }
+#startup { padding: 12px 4px; }
+#startup a { color: var(--accent); }
 .payment { width: 100%; display: flex; justify-content: space-between; text-align: left; gap: 9px; margin-top: 8px; }
 .payment small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .payment strong { overflow-wrap: anywhere; }
@@ -118,6 +133,14 @@ dialog {
   border-bottom: 0; border-radius: 22px 22px 0 0; overflow: auto;
 }
 dialog::backdrop { background: #080507c9; }
+.draft-actions { display: grid; gap: 8px; margin-top: 14px; }
+.draft-actions [data-discard-draft] { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]::backdrop { animation: shade-in 190ms ease-out; }
+  dialog.closing::backdrop { animation: shade-out 150ms ease-out both; }
+  @keyframes shade-in { from { opacity: 0; } }
+  @keyframes shade-out { to { opacity: 0; } }
+}
 dialog .head { margin-bottom: 8px; }
 dialog .head button { min-width: 44px; font-size: 1.3rem; }
 dialog p { font-size: .9rem; margin: 8px 0; }
@@ -130,6 +153,7 @@ textarea { resize: vertical; }
 .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .check { display: flex; align-items: center; min-height: 38px; }
 .check input { width: 21px; min-height: 21px; accent-color: var(--accent); }
+dialog .field-help { font-size: .8rem; margin: -4px 0 8px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .dialog-actions .primary { flex: 1; }
 .transfer-link, .day-state { background: var(--transfer); color: #c9e6ff; }
