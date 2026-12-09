@@ -33,7 +33,7 @@ try {
   storageIssue = true;
   status('Не удалось прочитать локальные данные. Можно восстановить их из копии.',true);
 }
-data.appearance ??= T.initial();
+data.appearance=T.migrate(data.appearance??T.initial());
 T.apply(data.appearance);
 function commit(next) {
   next.appearance ??= T.initial();
@@ -747,7 +747,7 @@ window.addEventListener('storage',event=>{
     const updated=event.newValue===null?M.empty():JSON.parse(event.newValue);
     if(M.validate(updated)){
       data=updated;
-      data.appearance ??= T.initial();
+      data.appearance=T.migrate(data.appearance??T.initial());
       T.apply(data.appearance);
       currentTheme=T.activeId(data.appearance);
       render();
