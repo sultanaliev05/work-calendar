@@ -1,0 +1,463 @@
+
+(() => {
+'use strict';
+const M = CalendarModel;
+const $ = id => document.getElementById(id);
+const fields = id => $(id).elements;
+const key = 'my-shift-calendar:v1:' + new URL('./',location.href).pathname;
+const today = () => M.dateKey(new Date());
+const monthName = new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'});
+const dayName = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'UTC'});
+const dateLabel = date => dayName.format(new Date(date+'T00:00:00Z'));
+const numberOrNull = input => input.value === '' ? null : input.valueAsNumber;
+let data = M.empty();
+let view = today().slice(0,7)+'-01';
+let selected, paymentId, nextImport, setupStep, installPrompt, storageIssue;
+let screen = 'calendar';
+function status(message,error=false) {
+  $('status').textContent = message;
+  $('status').classList.toggle('error',error);
+  $('status').classList.toggle('show-status',error);
+}
+try {
+  const raw = localStorage.getItem(key);
+  if (raw !== null) {
+    const saved = JSON.parse(raw);
+    if (!M.validate(saved)) throw new Error('Invalid storage');
+    data = saved;
+  }
+} catch {
+  storageIssue = true;
+  status('Не удалось прочитать локальные данные. Можно восстановить их из копии.',true);
+}
+function commit(next) {
+  if (!M.validate(next)) { alert('Проверьте введённые данные.'); return false; }
+  try {
+    localStorage.setItem(key,JSON.stringify(next));
+  } catch {
+    status('Не удалось сохранить данные. Проверьте доступ к хранилищу и повторите.',true);
+    alert('Сохранение не удалось. Изменения в форме сохранены до её закрытия.');
+    return false;
+  }
+  data = next;
+  storageIssue = false;
+  status('Изменения сохранены в этом браузере.');
+  render();
+  return true;
+}
+function node(tag,content,className) {
+  const element = document.createElement(tag);
+  if (content !== undefined) element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+function money(cents) {
+  return new Intl.NumberFormat('ru-RU',{
+    style:'currency',currency:data.settings?.currency ?? 'RUB', maximumFractionDigits:2
+  }).format(cents/100);
+}
+const captions = {forecast:'Прогноз за месяц',earned:'Начислено по факту',paid:'Получено за месяц',
+  balance:'Остаток к выплате',income:'Доп. доходы',expense:'Расходы',net:'Итог с учётом расходов'};
+function plannedPayments(y,m) {
+  const settings = data.settings;
+  if (!settings) return [];
+  return ['advance','salary'].filter(kind=>settings[kind]!==null).map(kind=>({
+    kind,date:M.key(y,m,Math.min(settings[kind],M.monthLength(y,m)))
+  })).sort((a,b)=>a.date.localeCompare(b.date));
+}
+function render() {
+  const {y,m} = M.split(view);
+  const prefix = view.slice(0,7);
+  const settings = data.settings;
+  $('welcome').hidden = !!settings;
+  $('month').textContent = monthName.format(new Date(view+'T00:00:00Z'))+' '+y;
+  $('schedule').textContent = settings ? ({manual:'Ручной график',custom:'Произвольный цикл'}[settings.mode] ?? 'График '+settings.mode) : 'График ещё не настроен';
+  $('prev').disabled = prefix === '1000-01';
+  $('next').disabled = prefix === '9999-12';
+  const plans = plannedPayments(y,m);
+  const list = data.payments.filter(p=>p.period===prefix).sort((a,b)=>b.date.localeCompare(a.date));
+  const paymentDates = new Set(data.payments.map(p=>p.date));
+  const moved = M.movedDates(data);
+  const grid = document.createDocumentFragment();
+  const offset = (new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7;
+  for (let i=0;i<offset;i++) grid.append(node('span'));
+  for (let d=1;d<=M.monthLength(y,m);d++) {
+    const date = M.key(y,m,d);
+    const {record,type} = M.info(data,date);
+    const movedTo = moved.get(date);
+    const transfer = data.transfers?.[date];
+    const marks = [];
+    if (transfer) marks.push(['О','отработка за '+dateLabel(transfer.from)]);
+    if (!movedTo && type === 'extra') marks.push(['П','подработка']);
+    if (transfer && !movedTo && type === 'work') marks.push(['+','и обычная смена']);
+    if (movedTo) marks.push(['↗','смена перенесена на '+dateLabel(movedTo)]);
+    if (transfer?.done || (!movedTo && record?.done)) marks.push(['✓','есть подтверждённое начисление']);
+    if (record?.note) marks.push(['•','есть заметка']);
+    if (paymentDates.has(date) || plans.some(p=>p.date===date)) marks.push(['◇','дата выплаты']);
+    const color = transfer ? 'transfer' : movedTo ? 'moved' : type;
+    const cell = node('button',undefined,'cell '+color+(date===today()?' today':''));
+    cell.dataset.date = date;
+    cell.append(node('span',d,'date-number'));
+    if (date===today()) cell.setAttribute('aria-current','date');
+    cell.setAttribute('aria-label',[dateLabel(date),movedTo ? null : M.types[type],...marks.map(mark=>mark[1])].filter(Boolean).join(', '));
+    if (marks.length) {
+      const label = node('span',marks.slice(0,4).map(mark=>mark[0]).join(''),'marks');
+      label.setAttribute('aria-hidden','true');
+      cell.append(label);
+    }
+    cell.onclick = () => openDay(date);
+    grid.append(cell);
+  }
+  $('grid').replaceChildren(grid);
+  const totals = M.stats(data,y,m,moved);
+  const dl = node('dl');
+  for (const [id,label] of Object.entries(captions)) {
+    const row = node('div');
+    const title = id==='balance' && totals.balance<0 ? 'Получено сверх начислений' : label;
+    row.append(node('dt',title),node('dd',money(id==='balance'?Math.abs(totals[id]):totals[id])));
+    dl.append(row);
+  }
+  $('summary').replaceChildren(dl);
+  $('counts').textContent = 'Смены: '+totals.worked+' из '+totals.shifts+' подтверждено · Подработки: '+totals.extra+' · Отработки: '+totals.madeUp;
+  const payments = $('payments');
+  payments.replaceChildren();
+  for (const plan of plans) payments.append(node('p',M.kinds[plan.kind]+' по плану · '+dateLabel(plan.date),'planned'));
+  if (!list.length) payments.append(node('p','За этот месяц поступлений пока нет.'));
+  for (const p of list) {
+    const button = node('button',undefined,'payment');
+    const details = node('span',M.kinds[p.kind]);
+    details.append(node('small',dateLabel(p.date)+(p.note?' · '+p.note:'')));
+    button.append(details,node('strong',money(Math.round(p.amount*100))));
+    button.onclick = () => openPayment(p);
+    payments.append(button);
+  }
+}
+function move(delta) {
+  const {y,m} = M.split(view);
+  const target = new Date(Date.UTC(y,m+delta,1)).toISOString().slice(0,10);
+  if (M.validDate(target)) { view=target; render(); }
+}
+$('prev').onclick = () => move(-1);
+$('next').onclick = () => move(1);
+$('today').onclick = () => { view=today().slice(0,7)+'-01'; render(); openScreen('calendar'); };
+function openScreen(name) {
+  screen = name;
+  for (const panel of document.querySelectorAll('[data-screen]')) panel.hidden = panel.dataset.screen !== name;
+  for (const button of document.querySelectorAll('[data-open]')) {
+    if (button.dataset.open === name) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  $('period').hidden = name === 'more';
+  document.body.dataset.screen = name;
+  window.scrollTo(0,0);
+}
+for (const button of document.querySelectorAll('[data-open]')) button.onclick = () => openScreen(button.dataset.open);
+for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
+for (const [type,label] of Object.entries({...M.types,extra:'П Подработка',transfer:'О Отработка',moved:'Смена перенесена'}).filter(([type])=>type!=='none')) {
+  const entry=node('span');
+  entry.append(node('i',undefined,type),document.createTextNode(label));
+  $('legend').append(entry);
+}
+$('legend').append(node('span','✓ Начислено'),node('span','• Заметка'),node('span','◇ Выплата'));
+function showSetupStep(step) {
+  setupStep=step;
+  $('step1').hidden=step!==1;
+  $('step2').hidden=step!==2;
+  const f=fields('setupForm');
+  f.rate.disabled=f.currency.disabled=f.advance.disabled=f.salary.disabled=step!==2;
+  $('back').hidden=step===1;
+  $('forward').textContent=step===1?'Далее':'Сохранить';
+  $('setupTitle').textContent=step===1?'Настройка графика':'Ставка и выплаты';
+  showScheduleFields();
+}
+function showScheduleFields() {
+  const f=fields('setupForm');
+  $('anchorField').hidden=f.mode.value==='manual';
+  $('customField').hidden=f.mode.value!=='custom';
+  f.anchor.required=setupStep===1 && !$('anchorField').hidden;
+  f.anchor.disabled=setupStep!==1 || $('anchorField').hidden;
+  f.pattern.disabled=setupStep!==1 || $('customField').hidden;
+  f.pattern.setCustomValidity('');
+}
+function openSetup() {
+  const s=data.settings;
+  const f=fields('setupForm');
+  f.mode.value=s?.mode ?? 'manual';
+  f.anchor.value=s?.anchor ?? today();
+  f.pattern.value=s?.pattern ?? '';
+  f.rate.value=s?.rate ?? '';
+  f.currency.value=s?.currency ?? 'RUB';
+  f.currency.setCustomValidity('');
+  f.advance.value=s?.advance ?? '';
+  f.salary.value=s?.salary ?? '';
+  showSetupStep(1);
+  $('setup').showModal();
+}
+$('start').onclick=$('settings').onclick=openSetup;
+$('back').onclick=()=>showSetupStep(1);
+fields('setupForm').mode.onchange=showScheduleFields;
+fields('setupForm').pattern.oninput=e=>e.target.setCustomValidity('');
+fields('setupForm').currency.oninput=e=>e.target.setCustomValidity('');
+$('setupForm').onsubmit=e=>{
+  e.preventDefault();
+  const f=e.target.elements;
+  const mode=f.mode.value;
+  const pattern=f.pattern.value.toUpperCase().replace(/[\s,;/-]/g,'');
+  if (setupStep===1) {
+    if (mode==='custom' && !/^[РВ]{1,60}$/.test(pattern)) {
+      f.pattern.setCustomValidity('Введите от 1 до 60 дней буквами Р и В.');
+      f.pattern.reportValidity();
+      return;
+    }
+    showSetupStep(2);
+    f.rate.focus();
+    return;
+  }
+  const currency=f.currency.value.toUpperCase();
+  if (!M.currency(currency)) {
+    f.currency.setCustomValidity('Введите действующий трёхбуквенный код валюты, например RUB.');
+    f.currency.reportValidity();
+    return;
+  }
+  if (data.settings && currency!==data.settings.currency &&
+      (Object.keys(data.days).length || data.payments.length) &&
+      !confirm('Все записанные суммы будут показаны в новой валюте без пересчёта. Продолжить?')) return;
+  const settings={mode,anchor:mode==='manual'?null:f.anchor.value,pattern:mode==='custom'?pattern:'',
+    rate:numberOrNull(f.rate)??0,currency,advance:numberOrNull(f.advance),salary:numberOrNull(f.salary)};
+  if (commit({...data,settings})) $('setup').close();
+};
+
+function openDay(date) {
+  selected=date;
+  const {record,planned}=M.info(data,date);
+  const movedTo = M.movedDates(data).get(date);
+  const transfer = data.transfers?.[date];
+  const f=fields('dayForm');
+  f.type.replaceChildren(new Option('По графику · '+M.types[planned],'auto'),
+    ...Object.entries(M.types).map(([id,label])=>new Option(label,id)));
+  f.type.value=record?.type??'auto';
+  f.amount.value=record?.amount??'';
+  f.done.checked=record?.done??false;
+  f.income.value=record?.income||'';
+  f.expense.value=record?.expense||'';
+  f.note.value=record?.note??'';
+  $('dayTitle').textContent=dateLabel(date);
+  $('baseFields').hidden=Boolean(movedTo);
+  $('dayAmount').hidden=Boolean(movedTo);
+  f.type.disabled=f.done.disabled=f.amount.disabled=Boolean(movedTo);
+  $('movedNotice').hidden=!movedTo;
+  $('movedNotice').textContent=movedTo?'Смена перенесена на '+dateLabel(movedTo):'';
+  $('openTransfer').textContent=transfer?'Отработка за '+dateLabel(transfer.from):'Назначить отработку';
+  $('dayDetails').open=Boolean(record?.income || record?.expense || (!movedTo && record?.amount!=null && !record.done));
+  $('clearDay').hidden=!record || Boolean(movedTo);
+  updateDefaultAmount();
+  $('dayDialog').showModal();
+}
+function updateDefaultAmount() {
+  const f=fields('dayForm');
+  const type=f.type.value==='auto'?M.scheduled(data.settings,selected):f.type.value;
+  f.amount.placeholder=M.isShift(type) && data.settings?'По ставке · '+data.settings.rate:'0';
+}
+fields('dayForm').type.onchange=updateDefaultAmount;
+function storeDay(record) {
+  const days={...data.days};
+  if (record) days[selected]=record;
+  else delete days[selected];
+  if (commit({...data,days})) {
+    $('dayDialog').close();
+    $('grid').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
+  }
+}
+$('dayForm').onsubmit=e=>{
+  e.preventDefault();
+  const f=e.target.elements;
+  const moved = M.movedDates(data).has(selected);
+  const old = data.days[selected];
+  const type=moved ? old?.type??null : f.type.value==='auto'?null:f.type.value;
+  const done=moved ? old?.done??false : f.done.checked;
+  const selectedType=type??M.scheduled(data.settings,selected);
+  const amount=moved ? old?.amount??null :
+    numberOrNull(f.amount)??(done?(M.isShift(selectedType)?data.settings?.rate??0:0):null);
+  const record={type:done&&!moved?selectedType:type,amount,done,income:numberOrNull(f.income)??0,expense:numberOrNull(f.expense)??0,note:f.note.value.trim()};
+  storeDay(type!==null || amount!==null || done || record.income || record.expense || record.note ? record : null);
+};
+$('clearDay').onclick=()=>{ if (!M.movedDates(data).has(selected)) storeDay(null); };
+$('dayForm').addEventListener('invalid',event=>{
+  if ($('dayDetails').contains(event.target)) $('dayDetails').open=true;
+},true);
+
+function transferSource(from) {
+  const existing=data.transfers?.[selected];
+  if (!M.validDate(from)) return {error:'Укажите дату исходной смены.'};
+  if (from === selected) return {error:'Выберите другую дату.'};
+  if (from === existing?.from) return {pay:existing.amount,done:existing.done};
+  if (M.movedDates(data).has(from)) return {error:'Смена за эту дату уже перенесена.'};
+  const source = M.info(data,from);
+  if (source.type !== 'work') return {error:'На выбранную дату нужна обычная рабочая смена.'};
+  return {pay:source.pay,done:source.record?.done??false};
+}
+function updateTransferPreview(resetDone=false) {
+  const f=fields('transferForm');
+  const source=transferSource(f.from.value);
+  f.from.setCustomValidity(f.from.value ? source.error??'' : '');
+  if (resetDone) f.done.checked=source.done??false;
+  const hasDestinationShift=M.isShift(M.info(data,selected).type) && !M.movedDates(data).has(selected);
+  $('transferPreview').textContent=source.error ??
+    'Оплата '+money(Math.round(source.pay*100))+' · '+(hasDestinationShift?'смена добавится к уже записанной на этот день.':'смена перейдёт на эту дату.');
+  return source;
+}
+$('openTransfer').onclick=()=>{
+  const f=fields('transferForm');
+  const transfer=data.transfers?.[selected];
+  f.from.value=transfer?.from??'';
+  $('transferTarget').textContent='День отработки · '+dateLabel(selected);
+  $('removeTransfer').hidden=!transfer;
+  updateTransferPreview(true);
+  $('dayDialog').close();
+  $('transferDialog').showModal();
+};
+fields('transferForm').from.oninput=()=>updateTransferPreview(true);
+$('transferForm').onsubmit=event=>{
+  event.preventDefault();
+  const f=event.target.elements;
+  const source=updateTransferPreview();
+  if (source.error) { f.from.reportValidity(); return; }
+  const transfers={...data.transfers,[selected]:{from:f.from.value,amount:source.pay,done:f.done.checked}};
+  if (commit({...data,transfers})) $('transferDialog').close();
+};
+$('removeTransfer').onclick=()=>{
+  const transfers={...data.transfers};
+  delete transfers[selected];
+  if (commit({...data,transfers})) $('transferDialog').close();
+};
+$('transferDialog').onclose=()=>{
+  if (screen==='calendar') $('grid').querySelector('[data-date="'+selected+'"]')?.focus({preventScroll:true});
+};
+function openPayment(payment) {
+  const f=fields('paymentForm');
+  paymentId=payment?.id??null;
+  f.date.value=payment?.date??today();
+  f.period.value=payment?.period??view.slice(0,7);
+  f.kind.value=payment?.kind??'advance';
+  f.amount.value=payment?.amount??'';
+  f.note.value=payment?.note??'';
+  $('paymentTitle').textContent=payment?'Изменить выплату':'Добавить выплату';
+  $('deletePayment').hidden=!payment;
+  $('paymentDialog').showModal();
+}
+$('addPayment').onclick=()=>openPayment();
+$('paymentForm').onsubmit=e=>{
+  e.preventDefault();
+  const f=e.target.elements;
+  const id=paymentId??(globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+Math.random().toString(36));
+  const payment={id,date:f.date.value,period:f.period.value,kind:f.kind.value,amount:f.amount.valueAsNumber,note:f.note.value.trim()};
+  if (!M.validDate(payment.period+'-01')) { alert('Укажите месяц в формате ГГГГ-ММ.'); return; }
+  const payments=[...data.payments.filter(p=>p.id!==id),payment];
+  if (commit({...data,payments})) {
+    view=payment.period+'-01';
+    render();
+    $('paymentDialog').close();
+  }
+};
+$('deletePayment').onclick=()=>{
+  if (commit({...data,payments:data.payments.filter(p=>p.id!==paymentId)})) $('paymentDialog').close();
+};
+$('stats').onclick=()=>{
+  const {y}=M.split(view);
+  $('statsTitle').textContent='Статистика за '+y+' год';
+  const table=node('table');
+  const thead=node('thead');
+  const headers=node('tr');
+  const columns=['shifts','worked','forecast','earned','paid','extra','madeUp','income','expense','leave','sick','absence'];
+  for (const label of ['Месяц','Смены','Подтв.', 'Прогноз','Начислено','Получено','Подработки','Отработки','Доп. доход','Расход','Отпуск','Больничный','Отгул']) {
+    const th=node('th',label);
+    th.scope='col';
+    headers.append(th);
+  }
+  thead.append(headers);
+  table.append(thead);
+  const body=node('tbody');
+  const total=Object.fromEntries(columns.map(id=>[id,0]));
+  function addRow(label,values,parent) {
+    const row=node('tr');
+    const heading=node('th',label);
+    heading.scope='row';
+    row.append(heading);
+    for(const id of columns) row.append(node('td',['forecast','earned','paid','income','expense'].includes(id)?money(values[id]):values[id]));
+    parent.append(row);
+  }
+  const moved=M.movedDates(data);
+  for(let m=0;m<12;m++){
+    const values=M.stats(data,y,m,moved);
+    for(const id of columns) total[id]+=values[id];
+    addRow(monthName.format(new Date(Date.UTC(y,m,1))),values,body);
+  }
+  const foot=node('tfoot');
+  addRow('За год',total,foot);
+  table.append(body,foot);
+  const wrapper=node('div',undefined,'table-scroll');
+  wrapper.tabIndex=0;
+  wrapper.append(table);
+  $('annual').replaceChildren(wrapper);
+  $('statsDialog').showModal();
+};
+function exportData() {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=node('a');
+  link.href=url;
+  link.download='my-shift-calendar-'+today()+'.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('export').onclick=$('backupFirst').onclick=exportData;
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const input=e.target;
+  const file=input.files[0];
+  input.value='';
+  if(!file)return;
+  try {
+    if(file.size>10*1024*1024) throw new Error('Too large');
+    const candidate=JSON.parse(await file.text());
+    if(!M.validate(candidate)) throw new Error('Invalid format');
+    nextImport=candidate;
+    $('importInfo').textContent='В копии записей дней: '+Object.keys(candidate.days).length+'. Выплат: '+candidate.payments.length+'.';
+    $('importDialog').showModal();
+  } catch {
+    status('Файл не удалось открыть. Выберите JSON-копию «Мой график» размером до 10 МБ.',true);
+  }
+};
+$('restore').onclick=()=>{
+  if (nextImport && commit(nextImport)) $('importDialog').close();
+};
+$('importDialog').onclose=()=>{nextImport=null;};
+window.addEventListener('storage',event=>{
+  if(event.key!==key)return;
+  try {
+    const updated=event.newValue===null?M.empty():JSON.parse(event.newValue);
+    if(M.validate(updated)){data=updated;render();}
+  } catch {
+    status('Не удалось прочитать изменения из другой вкладки.',true);
+  }
+});
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault();
+  installPrompt=e;
+  $('install').hidden=false;
+});
+$('install').onclick=async ()=>{
+  if(!installPrompt)return;
+  const prompt=installPrompt;
+  installPrompt=null;
+  $('install').hidden=true;
+  await prompt.prompt();
+};
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{
+    if(!storageIssue) status('Офлайн-режим пока недоступен. Обновите страницу при подключении к интернету.',true);
+  });
+}
+render();
+})();

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151314">
+<meta name="description" content="Настраиваемый календарь смен, заработка и выплат">
+<title>Мой график</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<script src="./model.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header class="bar"><a class="brand" href="./"><span aria-hidden="true">▦</span> Мой график</a><button id="today">Сегодня</button></header>
+<div class="period" id="period"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 id="month" aria-live="polite"></h1><button id="next" aria-label="Следующий месяц">›</button></div>
+<section class="calendar" aria-labelledby="month" id="calendarScreen" data-screen="calendar">
+<div class="wd" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+<div class="grid" id="grid"></div>
+<div class="calendar-meta"><p id="schedule"></p><details class="legend-details"><summary>Обозначения</summary><div class="legend" id="legend"></div></details></div>
+<section id="welcome" class="welcome panel" hidden><div><h2>Настройте свой график</h2><p>Выберите цикл смен или ручной режим.</p></div><button class="primary" id="start">Начать настройку</button></section>
+</section>
+<section class="panel summary" id="summaryScreen" data-screen="summary" hidden><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>
+<section class="panel payments" id="paymentsScreen" data-screen="payments" hidden><div class="head"><h2>Выплаты</h2><button class="primary" id="addPayment">Добавить</button></div><div id="payments"></div></section>
+<section class="panel more" id="moreScreen" data-screen="more" hidden><h2>Настройки и данные</h2>
+<button id="settings">График, ставка и валюта</button><button id="install" hidden>Установить приложение</button>
+<button id="export">Экспорт резервной копии</button><button id="import">Импорт резервной копии</button><input id="file" type="file" accept=".json,application/json" hidden></section>
+<p id="status" role="status">Данные хранятся в этом браузере.</p>
+</main>
+<nav class="bottom-nav" aria-label="Разделы"><div class="bottom-inner">
+<button data-open="calendar" aria-controls="calendarScreen" aria-current="page"><span aria-hidden="true">▦</span>Календарь</button>
+<button data-open="summary" aria-controls="summaryScreen"><span aria-hidden="true">▥</span>Итоги</button>
+<button data-open="payments" aria-controls="paymentsScreen"><span aria-hidden="true">◈</span>Выплаты</button>
+<button data-open="more" aria-controls="moreScreen"><span aria-hidden="true">⋯</span>Ещё</button>
+</div></nav>
+<noscript>Для работы календаря включите JavaScript.</noscript>
+<dialog id="setup"><form id="setupForm"><div class="head"><h2 id="setupTitle">Настройка графика</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
+<div id="step1"><label>График<select name="mode"><option value="manual">Ручной режим</option><option value="2/2">2/2</option><option value="3/3">3/3</option><option value="5/2">5/2</option><option value="custom">Произвольный цикл</option></select></label>
+<div id="anchorField"><label>Дата начала цикла<input type="date" name="anchor" min="1000-01-01" max="9999-12-31"></label><p>С этой даты начинается первый день цикла. Для графика 5/2 выберите понедельник, если выходные должны приходиться на субботу и воскресенье.</p></div>
+<div id="customField"><label>Последовательность дней<input name="pattern" maxlength="120" placeholder="РРВРВВ"></label><p>Р — смена, В — выходной. Последовательность повторяется.</p></div></div>
+<div id="step2" hidden><div class="fields"><label>Ставка за смену<input name="rate" type="number" min="0" max="1000000000" step="any" placeholder="0"></label><label>Валюта (ISO)<input name="currency" maxlength="3" pattern="[A-Za-z]{3}" list="currencies" required></label></div>
+<datalist id="currencies"><option value="RUB"><option value="USD"><option value="EUR"><option value="KZT"><option value="BYN"><option value="UZS"><option value="UAH"><option value="AZN"><option value="GEL"></datalist>
+<label>День аванса по плану<input name="advance" type="number" min="1" max="31" placeholder="По желанию"></label>
+<label>День зарплаты по плану<input name="salary" type="number" min="1" max="31" placeholder="По желанию"></label><p>Даты появятся в календаре. Поступления добавляются в разделе «Выплаты».</p></div>
+<div class="dialog-actions"><button type="button" id="back" hidden>Назад</button><button type="submit" id="forward" class="primary">Далее</button></div></form></dialog>
+<dialog id="dayDialog"><form id="dayForm"><div class="head"><h2 id="dayTitle"></h2><button type="button" data-close aria-label="Закрыть">×</button></div>
+<p class="day-state" id="movedNotice" hidden></p>
+<button type="button" class="transfer-link" id="openTransfer">Назначить отработку</button>
+<div id="baseFields">
+<label>Тип дня<select name="type"></select></label>
+<label class="check"><input name="done" type="checkbox"> Начислено по факту</label>
+</div>
+<label>Заметка<textarea name="note" rows="2" maxlength="2000"></textarea></label>
+<details id="dayDetails"><summary>Оплата, доходы и расходы</summary>
+<label id="dayAmount">Оплата за день<input name="amount" type="number" min="0" max="1000000000" step="any"></label>
+<div class="fields"><label>Доп. доход<input name="income" type="number" min="0" max="1000000000" step="any"></label><label>Расход<input name="expense" type="number" min="0" max="1000000000" step="any"></label></div>
+</details><div class="dialog-actions"><button type="button" id="clearDay">Очистить запись</button><button class="primary">Сохранить</button></div></form></dialog>
+<dialog id="transferDialog"><form id="transferForm">
+<div class="head"><h2>Отработка</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
+<p id="transferTarget"></p>
+<label>За какую дату отработка?<input name="from" type="date" min="1000-01-01" max="9999-12-31" required></label>
+<p id="transferPreview" aria-live="polite"></p>
+<label class="check"><input name="done" type="checkbox"> Начислено по факту</label>
+<div class="dialog-actions"><button type="button" id="removeTransfer" hidden>Отменить перенос</button><button class="primary">Сохранить</button></div>
+</form></dialog>
+<dialog id="paymentDialog"><form id="paymentForm"><div class="head"><h2 id="paymentTitle">Выплата</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
+<div class="fields"><label>Дата поступления<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label><label>За месяц<input name="period" type="month" placeholder="ГГГГ-ММ" min="1000-01" max="9999-12" required></label></div>
+<div class="fields"><label>Вид выплаты<select name="kind"><option value="advance">Аванс</option><option value="salary">Зарплата</option><option value="other">Другая выплата</option></select></label><label>Сумма<input name="amount" type="number" min="0.0001" max="1000000000" step="any" required></label></div>
+<label>Комментарий<input name="note" maxlength="200"></label><div class="dialog-actions"><button type="button" id="deletePayment">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
+<dialog id="statsDialog"><div class="head"><h2 id="statsTitle"></h2><button type="button" data-close aria-label="Закрыть">×</button></div><div id="annual"></div></dialog>
+<dialog id="importDialog"><div class="head"><h2>Восстановить копию</h2><button type="button" data-close aria-label="Закрыть">×</button></div><p id="importInfo"></p><p>Импорт заменит текущие настройки, записи дней и выплаты. Перед заменой можно скачать текущую копию.</p><div class="dialog-actions"><button id="backupFirst">Скачать копию</button><button id="restore" class="primary">Заменить данные</button></div></dialog>
+</body></html>
