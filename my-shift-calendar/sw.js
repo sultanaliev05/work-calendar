@@ -1,7 +1,6 @@
-
 'use strict';
 const prefix = 'my-shift-calendar:'+self.registration.scope+':';
-const cacheName = prefix+'v4';
+const cacheName = prefix+'v5';
 const shell = ['./','./index.html','./model.js?v=4','./app.js?v=4','./dialogs.js?v=4','./style.css?v=4',
   './manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const urls = new Set(shell.map(path=>new URL(path,self.registration.scope).href));
