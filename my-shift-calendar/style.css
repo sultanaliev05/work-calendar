@@ -40,18 +40,17 @@ a{color:var(--accent)}
 .wd,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .wd{margin-bottom:8px;color:var(--muted);text-align:center;font-size:.78rem;font-weight:600;letter-spacing:.02em}
 .cell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:clamp(48px,12.4vw,66px);min-width:0;padding:2px;border:1px solid transparent;border-radius:13px;background:linear-gradient(145deg,#1d252f,#192029);color:var(--ink);font-weight:620;line-height:1.1;font-variant-numeric:tabular-nums;overflow:hidden}
-.cell::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:transparent}
-.cell.work{background:color-mix(in srgb,var(--work) 10%,var(--field));color:var(--ink)}.cell.work::before{background:var(--work)}
-.cell.extra{background:color-mix(in srgb,var(--extra) 11%,var(--field));color:var(--ink)}.cell.extra::before{background:var(--extra)}
-.cell.off{background:color-mix(in srgb,var(--off) 10%,var(--field));color:var(--ink)}.cell.off::before{background:var(--off)}
-.cell.leave{background:color-mix(in srgb,var(--leave) 11%,var(--field));color:var(--ink)}.cell.leave::before{background:var(--leave)}
-.cell.sick{background:color-mix(in srgb,var(--sick) 11%,var(--field));color:var(--ink)}.cell.sick::before{background:var(--sick)}
-.cell.absence{background:color-mix(in srgb,var(--absence) 11%,var(--field));color:var(--ink)}.cell.absence::before{background:var(--absence)}
-.cell.transfer{background:color-mix(in srgb,var(--transfer) 12%,var(--field));color:var(--ink)}.cell.transfer::before{background:var(--transfer)}
-.cell.moved{background:color-mix(in srgb,var(--moved) 7%,var(--field));border-style:dashed;border-color:color-mix(in srgb,var(--moved) 40%,var(--line));color:var(--muted)}.cell.moved::before{background:var(--moved)}
-.cell.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.cell.today::before{background:var(--accent)}
-.date-number{font-size:1rem}
+.cell.work{background:color-mix(in srgb,var(--work) 68%,var(--field))}
+.cell.extra{background:color-mix(in srgb,var(--extra) 68%,var(--field))}
+.cell.off{background:color-mix(in srgb,var(--off) 68%,var(--field))}
+.cell.leave{background:color-mix(in srgb,var(--leave) 68%,var(--field))}
+.cell.sick{background:color-mix(in srgb,var(--sick) 68%,var(--field))}
+.cell.absence{background:color-mix(in srgb,var(--absence) 68%,var(--field))}
+.cell.transfer{background:color-mix(in srgb,var(--transfer) 68%,var(--field))}
+.cell.moved{background:color-mix(in srgb,var(--moved) 12%,var(--field));border-style:dashed;border-color:color-mix(in srgb,var(--moved) 55%,var(--line));color:var(--muted)}
+.cell.today{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.date-number{font-size:1.05rem;font-weight:700}
+.tag{font-size:.62rem;font-weight:650;letter-spacing:.02em;opacity:.88;white-space:nowrap}
 .marks{white-space:nowrap;font-size:.65rem;font-weight:500}
 .calendar-meta{margin-top:11px;padding:0 2px;font-size:.84rem}
 #schedule{font-size:.83rem;color:var(--muted)}

@@ -64,6 +64,7 @@ function money(cents) {
     style:'currency',currency:data.settings?.currency ?? 'RUB', maximumFractionDigits:2
   }).format(cents/100);
 }
+const tags = {work:'С',extra:'П',off:'В',leave:'Отп',sick:'Б',absence:'Отг'};
 const captions = {forecast:'Прогноз за месяц',earned:'Начислено по факту',paid:'Получено за месяц',
   balance:'Остаток к выплате',income:'Доп. доходы',expense:'Расходы',net:'Итог с учётом расходов'};
 function plannedPayments(y,m) {
@@ -98,7 +99,9 @@ function render() {
     const cell = node('button',undefined,'cell '+color+(date===today()?' today':''));
     cell.dataset.date = date;
     cell.append(node('span',d,'date-number'));
-    if (transfer && M.isShift(type)) cell.append(node('span','×2','marks'));
+    const tagText = transfer ? 'Отр' : movedTo ? 'Пер' : tags[type];
+    const doubled = transfer && M.isShift(type);
+    if (tagText) cell.append(node('span',tagText+(doubled?' ×2':''),'tag'));
     if (date===today()) cell.setAttribute('aria-current','date');
     const accessibleMarks = [
       transfer && 'отработка за '+dateLabel(transfer.from),
@@ -339,7 +342,8 @@ $('toggleLegend').onclick=()=>{
 };
 for (const [type,label] of Object.entries({...M.types,transfer:'Отработка',moved:'Смена перенесена'}).filter(([type])=>type!=='none')) {
   const entry=node('span');
-  entry.append(node('i',undefined,type),document.createTextNode(label));
+  const short = {transfer:'Отр',moved:'Пер'}[type] ?? tags[type];
+  entry.append(node('i',undefined,type),document.createTextNode((short?short+' — ':'')+label));
   $('legend').append(entry);
 }
 $('legend').append(node('span','✓ Учтено в заработке'),node('span','• Заметка'),node('span','◇ Выплата'));
