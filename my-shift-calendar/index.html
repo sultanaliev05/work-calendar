@@ -9,11 +9,11 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=9">
-<script src="./themes.js?v=9" defer></script>
-<script src="./model.js?v=9" defer></script>
-<script src="./dialogs.js?v=9" defer></script>
-<script src="./app.js?v=9" defer></script>
+<link rel="stylesheet" href="./style.css?v=11">
+<script src="./themes.js?v=11" defer></script>
+<script src="./model.js?v=10" defer></script>
+<script src="./dialogs.js?v=10" defer></script>
+<script src="./app.js?v=12" defer></script>
 </head>
 <body data-screen="calendar">
 <main class="wrap">
@@ -31,9 +31,9 @@
 </section>
 <section id="welcome" class="welcome panel" hidden><div><h2>Настройте свой график</h2><p>Выберите цикл смен или ручной режим.</p></div><button class="primary" id="start">Начать настройку</button></section>
 </section>
-<section class="panel summary" id="summaryScreen" data-screen="summary" hidden><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>
-<section class="panel payments" id="paymentsScreen" data-screen="payments" hidden><div class="head"><h2>Выплаты</h2><button class="primary" id="addPayment">Добавить</button></div><div id="payments"></div></section>
-<section class="panel more" id="moreScreen" data-screen="more" hidden><h2>Настройки</h2>
+<section class="panel summary" id="summaryScreen" data-screen="summary" hidden><p class="section-kicker">ФИНАНСЫ И РАБОТА</p><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>
+<section class="panel payments" id="paymentsScreen" data-screen="payments" hidden><p class="section-kicker">ИСТОРИЯ ПОСТУПЛЕНИЙ</p><div class="head"><h2>Выплаты</h2><button class="primary" id="addPayment">Добавить</button></div><div id="payments"></div></section>
+<section class="panel more" id="moreScreen" data-screen="more" hidden><p class="section-kicker">ПРИЛОЖЕНИЕ</p><h2>Настройки</h2>
 <button id="settings">График, ставка и валюта</button><button id="install" hidden>Установить приложение</button>
 <section class="theme-settings" aria-labelledby="themeTitle">
 <h3 id="themeTitle">Оформление</h3>

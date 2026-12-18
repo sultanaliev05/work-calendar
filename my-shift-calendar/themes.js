@@ -18,8 +18,8 @@ const palettes = {
     colors:{paper:'#151314',card:'#211e1f',field:'#2a2527',ink:'#f6edef',muted:'#c1b5b8',line:'#42383c',accent:'#ffc1ca',work:'#8a304b',extra:'#805018',off:'#176449',leave:'#2d5990',sick:'#654097',absence:'#805337',transfer:'#176477',moved:'#46414a'}
   },
   'night-ocean': {
-    name:'Ночной океан', group:'dark',
-    colors:{paper:'#10171e',card:'#18232d',field:'#22313d',ink:'#edf6fb',muted:'#a5bbc9',line:'#304653',accent:'#75d3e3',work:'#8a365b',extra:'#825216',off:'#126a51',leave:'#245e91',sick:'#6340a0',absence:'#785134',transfer:'#126b82',moved:'#434b52'}
+    name:'Midnight Slate', group:'dark',
+    colors:{paper:'#10141a',card:'#171d25',field:'#1c232c',ink:'#e8edf3',muted:'#98a5b5',line:'#29323d',accent:'#9aafc4',work:'#b56b67',extra:'#b59a69',off:'#8ba995',leave:'#7f9db8',sick:'#a18aa9',absence:'#a58d7b',transfer:'#78a5a8',moved:'#8c929a'}
   },
   'night-forest': {
     name:'Лесная ночь', group:'dark',
@@ -42,7 +42,7 @@ const legacyDayColors={
 };
 const isColor=value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value);
 function initial() {
-  return {mode:'fixed',fixedTheme:'night-rose',dayTheme:'day-rose',nightTheme:'night-rose',overrides:{}};
+  return {mode:'fixed',fixedTheme:'night-ocean',dayTheme:'day-rose',nightTheme:'night-ocean',overrides:{}};
 }
 function migrate(appearance) {
   const updated={...appearance,overrides:{...appearance.overrides}};
