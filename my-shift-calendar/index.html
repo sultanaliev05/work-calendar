@@ -9,15 +9,15 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=13">
+<link rel="stylesheet" href="./style.css?v=14">
 <script src="./themes.js?v=11" defer></script>
 <script src="./model.js?v=10" defer></script>
 <script src="./dialogs.js?v=10" defer></script>
-<script src="./app.js?v=13" defer></script>
+<script src="./app.js?v=14" defer></script>
 </head>
 <body data-screen="calendar">
 <main class="wrap">
-<header class="bar"><button id="home" class="brand"><span aria-hidden="true">▦</span> Мой график</button><button id="today">Сегодня</button></header>
+<header class="bar"><button id="home" class="brand"><span id="brandIcon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><b id="brandTitle">Мой график</b></button><span class="bar-actions"><button id="today">Сегодня</button><button id="openSettings" class="icon-btn" aria-label="Настройки графика"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg></button></span></header>
 <div class="period" id="period"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 aria-live="polite"><button type="button" id="monthPicker" class="month-picker" aria-label="Выбрать месяц"><span id="month">Календарь</span><span aria-hidden="true">⌄</span></button></h1><button id="next" aria-label="Следующий месяц">›</button></div>
 <section class="calendar" aria-labelledby="month" id="calendarScreen" data-screen="calendar">
 <p id="startup" role="status">Загрузка календаря… <a href="./" id="retry" hidden>Попробовать снова</a></p>
@@ -31,12 +31,10 @@
 </section>
 <section id="welcome" class="welcome panel" hidden><div><h2>Настройте свой график</h2><p>Выберите цикл смен или ручной режим.</p></div><button class="primary" id="start">Начать настройку</button></section>
 </section>
-<section class="panel summary" id="summaryScreen" data-screen="summary" hidden><p class="section-kicker">ФИНАНСЫ И РАБОТА</p><h2>Итоги месяца</h2><div id="summary"></div><p id="counts"></p><button id="stats">Статистика за год</button></section>
-<section class="panel payments" id="paymentsScreen" data-screen="payments" hidden><p class="section-kicker">ИСТОРИЯ ПОСТУПЛЕНИЙ</p><div class="head"><h2>Выплаты</h2><button class="primary" id="addPayment">Добавить</button></div><div id="payments"></div></section>
-<section class="panel more" id="moreScreen" data-screen="more" hidden><p class="section-kicker">ПРИЛОЖЕНИЕ</p><h2>Настройки</h2>
-<button id="settings">График, ставка и валюта</button><button id="install" hidden>Установить приложение</button>
-<section class="theme-settings" aria-labelledby="themeTitle">
-<h3 id="themeTitle">Оформление</h3>
+<section class="summary" id="summaryScreen" data-screen="summary" hidden><div id="insights"></div><details class="all-metrics"><summary>Все показатели</summary><div id="summary"></div><p id="counts"></p></details><button id="stats">Статистика за год</button></section>
+<section class="payments" id="paymentsScreen" data-screen="payments" hidden><button class="primary add-wide" id="addPayment">+ Добавить выплату</button><div id="payments"></div></section>
+<section class="more" id="moreScreen" data-screen="more" hidden><h3 class="group-title">Оформление</h3><div class="list-group"><details class="row-details" id="themeDetails"><summary class="row"><span class="ri"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.7-.8 1.4-1.7-.4-1 .2-2 1.3-2H17a3 3 0 0 0 3-3C20 7.4 16.4 4 12 4z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="10" r="1"/></svg></span><span class="rt"><b>Тема и цвета</b><small>Дневная и ночная тема, акцентный цвет</small></span><span class="chev" aria-hidden="true">›</span></summary><section class="theme-settings" aria-labelledby="themeTitle">
+<h3 id="themeTitle" hidden>Оформление</h3>
 <p>Можно закрепить одну тему или менять дневную с 07:00 до 18:59 и ночную с 19:00.</p>
 <form id="themeForm">
 <label>Режим оформления<select name="mode"><option value="fixed">Одна тема всегда</option><option value="automatic">Менять день и ночь автоматически</option></select></label>
@@ -51,15 +49,14 @@
 <div class="actions"><button type="button" id="resetTheme">Вернуть цвета темы</button></div>
 </details>
 <button class="primary" id="saveTheme">Сохранить оформление</button>
-</form></section>
-<button id="export">Экспорт резервной копии</button><button id="import">Импорт резервной копии</button><input id="file" type="file" accept=".json,application/json" hidden></section>
+</form></section></details></div><h3 class="group-title">График</h3><div class="list-group"><button id="settings" class="row"><span class="ri"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="rt"><b>График, ставка и валюта</b><small>Цикл смен, ставки, дни выплат</small></span><span class="chev" aria-hidden="true">›</span></button><button id="install" hidden class="row"><span class="ri"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg></span><span class="rt"><b>Установить приложение</b><small>Добавить на главный экран</small></span><span class="chev" aria-hidden="true">›</span></button></div><h3 class="group-title">Данные</h3><div class="list-group"><button id="export" class="row"><span class="ri"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg></span><span class="rt"><b>Резервная копия</b><small>Сохранить данные в файл</small></span><span class="chev" aria-hidden="true">›</span></button><button id="import" class="row"><span class="ri"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14"/></svg></span><span class="rt"><b>Восстановление</b><small>Загрузить из резервной копии</small></span><span class="chev" aria-hidden="true">›</span></button></div><input id="file" type="file" accept=".json,application/json" hidden><h3 class="group-title">О приложении</h3><div class="list-group"><div class="row static"><span class="ri"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></svg></span><span class="rt"><b>Версия приложения</b><small>1.1.0 · данные хранятся только на этом устройстве</small></span></div></div></section>
 <p id="status" role="status">Данные хранятся в этом браузере.</p>
 </main>
 <nav class="bottom-nav" aria-label="Разделы"><div class="bottom-inner">
-<button data-open="calendar" aria-controls="calendarScreen" aria-current="page"><span aria-hidden="true">▦</span>Календарь</button>
-<button data-open="summary" aria-controls="summaryScreen"><span aria-hidden="true">▥</span>Итоги</button>
-<button data-open="payments" aria-controls="paymentsScreen"><span aria-hidden="true">◈</span>Выплаты</button>
-<button data-open="more" aria-controls="moreScreen"><span aria-hidden="true">⋯</span>Ещё</button>
+<button data-open="calendar" aria-controls="calendarScreen" aria-current="page"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>Календарь</button>
+<button data-open="summary" aria-controls="summaryScreen"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/></svg></span>Итоги</button>
+<button data-open="payments" aria-controls="paymentsScreen"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="3"/><circle cx="16" cy="13.5" r="1"/></svg></span>Выплаты</button>
+<button data-open="more" aria-controls="moreScreen"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></span>Ещё</button>
 </div></nav>
 <noscript>Для работы календаря включите JavaScript.</noscript>
 <dialog id="setup"><form id="setupForm"><div class="head"><h2 id="setupTitle">Настройка графика</h2><button type="button" data-close aria-label="Закрыть">×</button></div>

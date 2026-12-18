@@ -128,22 +128,78 @@ function render() {
   $('summary').replaceChildren(dl);
   $('counts').textContent = 'Смены: '+totals.worked+' из '+totals.shifts+' подтверждено · Подработки: '+totals.extra+' · Отработки: '+totals.madeUp;
   renderMonthGlance(totals,moved);
+  renderInsights(totals,y,m,moved);
   const payments = $('payments');
   payments.replaceChildren();
   for (const plan of plans) payments.append(node('p',M.kinds[plan.kind]+' по плану · '+dateLabel(plan.date),'planned'));
-  if (!list.length) payments.append(node('p','За этот месяц поступлений пока нет.'));
+  if (!list.length) payments.append(node('p','За этот месяц поступлений пока нет.','planned'));
   for (const p of list) {
     const button = node('button',undefined,'payment');
-    const details = node('span',M.kinds[p.kind]);
+    const details = node('span',M.kinds[p.kind],'pay-text');
     details.append(node('small',dateLabel(p.date)+(p.note?' · '+p.note:'')));
-    button.append(details,node('strong',money(Math.round(p.amount*100))));
+    button.append(node('i',undefined,'dot '+p.kind),details,node('strong',money(Math.round(p.amount*100))),node('span','›','chev'));
     button.onclick = () => openPayment(p);
     payments.append(button);
   }
+  if (list.length) {
+    const total = list.reduce((sum,p)=>sum+Math.round(p.amount*100),0);
+    const monthName = new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(y,m,1)));
+    const card = node('div',undefined,'payments-total');
+    card.append(node('span','Всего выплат за '+monthName+':'),node('strong',money(total)));
+    payments.append(card);
+  }
+}
+function weeklyForecast(y,m,moved) {
+  const out = [0,0,0,0];
+  for (let d=1; d<=M.monthLength(y,m); d++) {
+    const date = M.key(y,m,d), w = Math.min(3,Math.floor((d-1)/7));
+    if (!moved.has(date)) out[w] += Math.round(M.info(data,date).pay*100);
+    const transfer = data.transfers?.[date];
+    if (transfer) out[w] += Math.round(transfer.amount*100);
+  }
+  return out;
+}
+function renderInsights(totals,y,m,moved) {
+  const prevDate = new Date(Date.UTC(y,m-1,1));
+  const prev = M.stats(data,prevDate.getUTCFullYear(),prevDate.getUTCMonth(),moved);
+  const diff = totals.forecast-prev.forecast;
+  const hero = node('div',undefined,'hero-card');
+  hero.append(node('span','Прогноз заработка за месяц','glance-label'),node('strong',money(totals.forecast),'hero-value'));
+  if (prev.forecast>0) {
+    const pct = (diff/prev.forecast*100).toFixed(1).replace('.',',').replace('-','');
+    hero.append(node('span',(diff>=0?'↑ +':'↓ −')+money(Math.abs(diff))+'  ·  '+pct+'% к прошлому месяцу',diff>=0?'delta up':'delta down'));
+  }
+  const weeks = weeklyForecast(y,m,moved), max = Math.max(...weeks,1), len = M.monthLength(y,m);
+  const now = today(), here = now.slice(0,7)===M.key(y,m,1).slice(0,7) ? Math.min(3,Math.floor((Number(now.slice(8))-1)/7)) : weeks.indexOf(Math.max(...weeks));
+  const labels = ['1–7','8–14','15–21','22–'+len];
+  const chart = node('div',undefined,'week-chart');
+  weeks.forEach((value,i)=>{
+    const col = node('div',undefined,'week-col'+(i===here?' now':''));
+    const bar = node('i'); bar.style.height = Math.max(4,Math.round(value/max*100))+'%';
+    bar.title = money(value);
+    col.append(bar,node('span',labels[i]));
+    chart.append(col);
+  });
+  hero.append(chart);
+  const avg = totals.shifts ? Math.round(totals.forecast/totals.shifts) : 0;
+  const tiles = node('div',undefined,'tile-grid');
+  for (const [title,value] of [['Смены',String(totals.shifts)],['Подтверждено',totals.worked+' из '+totals.shifts],['Средний доход за смену',money(avg)],['Начислено по факту',money(totals.earned)]]) {
+    const tile = node('div',undefined,'mini-tile');
+    tile.append(node('span',title,'glance-label'),node('strong',value));
+    tiles.append(tile);
+  }
+  const share = totals.forecast+totals.income>0 ? Math.min(100,Math.round(totals.expense/(totals.forecast+totals.income)*100)) : 0;
+  const exp = node('div',undefined,'expense-card');
+  const ring = node('div',undefined,'ring'); ring.style.setProperty('--p',share+'%'); ring.append(node('span',share+'%'));
+  const txt = node('div'); txt.append(node('span','Расходы за месяц','glance-label'),node('strong',money(totals.expense),'hero-sub'),node('span','Доп. доходы: '+money(totals.income),'glance-detail'));
+  exp.append(txt,ring);
+  const note = node('p','Прогноз рассчитан на основе текущего графика смен.','info-note');
+  $('insights').replaceChildren(hero,tiles,exp,note);
 }
 function renderMonthGlance(totals,moved) {
   const next = findNextShift(moved);
-  const nextTile = node('div',undefined,'next-shift-tile');
+  const nextTile = node('button',undefined,'next-shift-tile');
+  nextTile.type = 'button';
   if (next) {
     const until = next.offset===0?'сегодня':next.offset===1?'завтра':'через '+next.offset+' дн.';
     const type = next.transfer?'Отработка':next.type==='extra'?'Подработка':'Рабочая смена';
@@ -159,6 +215,7 @@ function renderMonthGlance(totals,moved) {
       node('strong','Добавь график','glance-date'),
       node('span','Ставка и цикл помогут рассчитать смены и заработок.','glance-detail'));
   }
+  if (next) { nextTile.append(node('span','›','chev')); nextTile.onclick = () => openDay(next.date); } else nextTile.disabled = true;
   $('nextShift').replaceChildren(nextTile);
   $('nextShift').hidden=false;
   const compact=[
@@ -191,6 +248,7 @@ function move(delta) {
   const target = new Date(Date.UTC(y,m+delta,1)).toISOString().slice(0,10);
   if (M.validDate(target)) { view=target; render(); }
 }
+$('openSettings').onclick = () => $('settings').click();
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('today').onclick = () => { view=today().slice(0,7)+'-01'; render(); openScreen('calendar'); };
@@ -219,6 +277,9 @@ function openScreen(name, scroll = true) {
     else button.removeAttribute('aria-current');
   }
   $('period').hidden = name === 'more';
+  $('brandTitle').textContent = {calendar:'Мой график',summary:'Итоги',payments:'Выплаты',more:'Ещё'}[name] ?? 'Мой график';
+  $('brandIcon').innerHTML = document.querySelector('[data-open="'+name+'"] span').innerHTML;
+  $('today').hidden = name === 'more';
   document.body.dataset.screen = name;
   if (name === 'more') populateThemeForm(data.appearance);
   else T.apply(data.appearance);
