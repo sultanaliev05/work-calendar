@@ -98,9 +98,11 @@ function render() {
     const cell = node('button',undefined,'cell '+color+(date===today()?' today':''));
     cell.dataset.date = date;
     cell.append(node('span',d,'date-number'));
+    if (transfer && M.isShift(type)) cell.append(node('span','×2','marks'));
     if (date===today()) cell.setAttribute('aria-current','date');
     const accessibleMarks = [
       transfer && 'отработка за '+dateLabel(transfer.from),
+      transfer && M.isShift(type) && 'две смены в этот день: '+M.types[type].toLowerCase()+' и отработка',
       !movedTo && type==='extra' && 'подработка',
       movedTo && 'смена перенесена на '+dateLabel(movedTo),
       transfer?.done || (!movedTo && record?.done) ? 'учтено в фактическом заработке' : null,
